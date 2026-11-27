@@ -69,7 +69,7 @@ const SalesDashboardPage = () => {
     setIsLoading(true);
     try {
       const [ordersRes, productsRes] = await Promise.all([
-        orderAPI.getAllOrders(1, 100).catch(() => ({ data: [] })),
+        orderAPI.getAllOrders(1, 500).catch(() => ({ data: [] })),
         productAPI.getAllProducts().catch(() => ({ data: [] })),
       ]);
 

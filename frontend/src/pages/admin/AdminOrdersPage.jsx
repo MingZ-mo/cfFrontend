@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Search, Eye, CheckCircle, XCircle, Clock, Filter, Download, Printer } from "lucide-react";
-import { orderAPI, paymentAPI } from "../../services";
+import { Search, Eye, CheckCircle, XCircle, Clock, Filter, Download, Printer, Truck, CreditCard } from "lucide-react";
+import { orderAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
@@ -11,11 +11,30 @@ import { formatDate, formatCurrency } from "../../utils/formatDate";
 
 const statusConfig = {
   PENDING: { label: "Chờ xác nhận", color: "bg-yellow-100 text-yellow-800", icon: Clock },
+  PAID: { label: "Đã thanh toán", color: "bg-indigo-100 text-indigo-800", icon: CreditCard },
+  SHIPPING: { label: "Đang giao hàng", color: "bg-blue-100 text-blue-800", icon: Truck },
   COMPLETED: { label: "Hoàn thành", color: "bg-green-100 text-green-800", icon: CheckCircle },
   CANCELLED: { label: "Đã hủy", color: "bg-red-100 text-red-800", icon: XCircle },
   pending: { label: "Chờ xác nhận", color: "bg-yellow-100 text-yellow-800", icon: Clock },
+  paid: { label: "Đã thanh toán", color: "bg-indigo-100 text-indigo-800", icon: CreditCard },
+  shipping: { label: "Đang giao hàng", color: "bg-blue-100 text-blue-800", icon: Truck },
   completed: { label: "Hoàn thành", color: "bg-green-100 text-green-800", icon: CheckCircle },
   cancelled: { label: "Đã hủy", color: "bg-red-100 text-red-800", icon: XCircle },
+};
+
+const paymentStatusConfig = {
+  SUCCESS: { label: "Đã thanh toán", color: "bg-emerald-100 text-emerald-800" },
+  PENDING: { label: "Chờ thanh toán", color: "bg-amber-100 text-amber-800" },
+  FAILED: { label: "Thất bại", color: "bg-red-100 text-red-800" },
+  REFUNDED: { label: "Hoàn tiền", color: "bg-gray-100 text-gray-800" },
+};
+
+const ALLOWED_NEXT_STATUSES = {
+  PENDING: ["PAID", "SHIPPING", "COMPLETED", "CANCELLED"],
+  PAID: ["SHIPPING", "COMPLETED", "CANCELLED"],
+  SHIPPING: ["COMPLETED", "CANCELLED"],
+  COMPLETED: [],
+  CANCELLED: [],
 };
 
 const getStatusInfo = (status) =>
@@ -23,6 +42,12 @@ const getStatusInfo = (status) =>
     label: status,
     color: "bg-gray-100 text-gray-800",
     icon: Clock,
+  };
+
+const getPaymentStatusInfo = (paymentStatus) =>
+  paymentStatusConfig[String(paymentStatus || "").toUpperCase()] || {
+    label: "Chưa có",
+    color: "bg-gray-100 text-gray-600",
   };
 
 const AdminOrdersPage = () => {
@@ -42,32 +67,35 @@ const AdminOrdersPage = () => {
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
-  
+
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
 
   useEffect(() => {
     fetchOrders();
-  }, [statusFilter]);
+  }, []);
 
   const fetchOrders = async () => {
     setIsLoading(true);
     try {
-      const filterStatus = statusFilter === "all" ? null : statusFilter;
-      const response = await orderAPI.getAllOrders(1, 100, filterStatus);
-      const orderList = response.data || [];
-      const ordersWithPayment = await Promise.all(
-        orderList.map(async (order) => {
-          try {
-            const paymentResponse = await paymentAPI.getOrderPayment(order.id);
-            const payment = paymentResponse?.data || paymentResponse || null;
-            return { ...order, paymentStatus: payment?.status || null };
-          } catch {
-            return { ...order, paymentStatus: null };
-          }
-        }),
-      );
-      setOrders(ordersWithPayment);
+      const pageSize = 500;
+      const firstResponse = await orderAPI.getAllOrders(1, pageSize, null);
+      const firstPageOrders = firstResponse.data || [];
+      const totalPages = Number(firstResponse?.pagination?.totalPages || 1);
+
+      if (totalPages <= 1) {
+        setOrders(firstPageOrders);
+      } else {
+        const restResponses = await Promise.all(
+          Array.from({ length: totalPages - 1 }, (_, i) =>
+            orderAPI.getAllOrders(i + 2, pageSize, null),
+          ),
+        );
+        setOrders([
+          ...firstPageOrders,
+          ...restResponses.flatMap((res) => res?.data || []),
+        ]);
+      }
     } catch (error) {
       console.error("Error fetching orders:", error);
       toast.error("Không thể tải danh sách đơn hàng");
@@ -76,15 +104,25 @@ const AdminOrdersPage = () => {
     }
   };
 
-  const handleUpdateStatus = async (orderId, newStatus) => {
-    if (!confirm(`Xác nhận cập nhật trạng thái đơn hàng #${orderId}?`)) return;
+  const handleUpdateStatus = async (orderId, currentStatus, newStatus) => {
+    const normalizedCurrent = String(currentStatus || "").toUpperCase();
+    const normalizedNext = String(newStatus || "").toUpperCase();
+    if (!normalizedNext || normalizedNext === normalizedCurrent) return;
+
+    const nextLabel = getStatusInfo(normalizedNext).label;
+    if (!confirm(`Xác nhận cập nhật trạng thái đơn hàng #${orderId} sang "${nextLabel}"?`)) return;
     try {
-      await orderAPI.updateOrderStatus(orderId, newStatus);
+      await orderAPI.updateOrderStatus(orderId, normalizedNext);
       toast.success("Cập nhật trạng thái thành công");
-      fetchOrders();
+      await fetchOrders();
     } catch (error) {
       console.error("Error updating order status:", error);
-      toast.error("Không thể cập nhật trạng thái");
+      const errorMsg =
+        error?.errors?.[0]?.message ||
+        error?.message ||
+        error?.error ||
+        "Không thể cập nhật trạng thái";
+      toast.error(errorMsg);
     }
   };
 
@@ -103,6 +141,10 @@ const AdminOrdersPage = () => {
     const keyword = searchTerm.toLowerCase();
     const orderDate = new Date(order.orderDate);
     const totalAmount = Number(order.totalAmount || 0);
+    const normalizedOrderStatus = String(order.status || "").toUpperCase();
+    const normalizedPaymentStatus = String(order.paymentStatus || "").toUpperCase();
+    const statusMatch =
+      statusFilter === "all" || normalizedOrderStatus === statusFilter;
     const searchMatch =
       String(order.id || "").includes(searchTerm) ||
       order.customerName?.toLowerCase().includes(keyword) ||
@@ -113,7 +155,7 @@ const AdminOrdersPage = () => {
     const paymentMatch =
       advancedFilters.paymentStatus === "all" ||
       (advancedFilters.paymentStatus === "none" && !order.paymentStatus) ||
-      order.paymentStatus === advancedFilters.paymentStatus;
+      normalizedPaymentStatus === advancedFilters.paymentStatus;
     const fromMatch =
       !advancedFilters.dateFrom ||
       orderDate >= new Date(`${advancedFilters.dateFrom}T00:00:00`);
@@ -124,7 +166,7 @@ const AdminOrdersPage = () => {
       !advancedFilters.minTotal || totalAmount >= Number(advancedFilters.minTotal);
     const maxMatch =
       !advancedFilters.maxTotal || totalAmount <= Number(advancedFilters.maxTotal);
-    return searchMatch && paymentMatch && fromMatch && toMatch && minMatch && maxMatch;
+    return statusMatch && searchMatch && paymentMatch && fromMatch && toMatch && minMatch && maxMatch;
   });
 
   const handleExportCSV = () => {
@@ -135,7 +177,9 @@ const AdminOrdersPage = () => {
         "Thời Gian": formatDate(order.orderDate),
         "Tổng Tiền": order.totalAmount,
         "Trạng Thái": getStatusInfo(order.status)?.label || order.status,
-        // "Thanh Toán": order.paymentStatus || "Chưa có",
+        "Thanh Toán": order.paymentMethodCode
+          ? `${order.paymentMethodCode} - ${getPaymentStatusInfo(order.paymentStatus).label}`
+          : getPaymentStatusInfo(order.paymentStatus).label,
         "Người Dùng": order.customerName,
         "Số Điện Thoại": order.phoneNumber,
         Email: order.email,
@@ -145,12 +189,24 @@ const AdminOrdersPage = () => {
     toast.success("Đã xuất file CSV thành công!");
   };
 
+  const countByStatus = (target) =>
+    orders.filter((o) => String(o.status || "").toUpperCase() === target).length;
+
   const statusOptions = [
     { value: "all", label: "Tất cả", count: orders.length },
-    { value: "PENDING", label: "Chờ xác nhận", count: orders.filter((o) => o.status === "PENDING" || o.status === "pending").length },
-    { value: "COMPLETED", label: "Hoàn thành", count: orders.filter((o) => o.status === "COMPLETED" || o.status === "completed").length },
-    { value: "CANCELLED", label: "Đã hủy", count: orders.filter((o) => o.status === "CANCELLED" || o.status === "cancelled").length },
+    { value: "PENDING", label: "Chờ xác nhận", count: countByStatus("PENDING") },
+    { value: "PAID", label: "Đã thanh toán", count: countByStatus("PAID") },
+    { value: "SHIPPING", label: "Đang giao hàng", count: countByStatus("SHIPPING") },
+    { value: "COMPLETED", label: "Hoàn thành", count: countByStatus("COMPLETED") },
+    { value: "CANCELLED", label: "Đã hủy", count: countByStatus("CANCELLED") },
   ];
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / itemsPerPage));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedOrders = filteredOrders.slice(
+    (safeCurrentPage - 1) * itemsPerPage,
+    safeCurrentPage * itemsPerPage,
+  );
 
   return (
     <div className="space-y-6">
@@ -207,6 +263,7 @@ const AdminOrdersPage = () => {
               <option value="SUCCESS">Đã thanh toán</option>
               <option value="PENDING">Chờ thanh toán</option>
               <option value="FAILED">Thất bại</option>
+              <option value="REFUNDED">Hoàn tiền</option>
               <option value="none">Chưa có payment</option>
             </select>
             <input type="date" value={advancedFilters.dateFrom} onChange={(e) => setAdvancedFilters((prev) => ({ ...prev, dateFrom: e.target.value }))} className="rounded-lg border border-gray-300 px-3 py-2" />
@@ -231,15 +288,18 @@ const AdminOrdersPage = () => {
                   <th className="px-6 py-4 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Khách Hàng</th>
                   <th className="px-6 py-4 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Thời Gian</th>
                   <th className="px-6 py-4 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Trạng Thái</th>
-                  {/* <th className="px-6 py-4 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Thanh Toán</th> */}
+                  <th className="px-6 py-4 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Thanh Toán</th>
                   <th className="px-6 py-4 text-right text-xs font-medium uppercase tracking-wider text-gray-500">Thao Tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 bg-white">
-                {filteredOrders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).length > 0 ? (
-                  filteredOrders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((order) => {
-                    const statusInfo = getStatusInfo(order.status);
+                {paginatedOrders.length > 0 ? (
+                  paginatedOrders.map((order) => {
+                    const normalizedStatus = String(order.status || "").toUpperCase();
+                    const statusInfo = getStatusInfo(normalizedStatus);
                     const StatusIcon = statusInfo.icon;
+                    const paymentInfo = getPaymentStatusInfo(order.paymentStatus);
+                    const allowedNext = ALLOWED_NEXT_STATUSES[normalizedStatus] || [];
                     return (
                       <tr key={order.id} className="hover:bg-gray-50">
                         <td className="whitespace-nowrap px-6 py-4"><span className="font-mono font-medium text-gray-900">#{order.id}</span></td>
@@ -251,13 +311,33 @@ const AdminOrdersPage = () => {
                             {statusInfo.label}
                           </span>
                         </td>
-                        {/* <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-600">{order.paymentStatus || "Chưa có"}</td> */}
+                        <td className="whitespace-nowrap px-6 py-4 text-sm">
+                          <div className="flex flex-col gap-1">
+                            {order.paymentMethodCode && (
+                              <span className="text-xs font-semibold text-gray-700">
+                                {order.paymentMethodCode}
+                              </span>
+                            )}
+                            <span className={`inline-flex w-fit rounded-full px-2.5 py-0.5 text-xs font-medium ${paymentInfo.color}`}>
+                              {paymentInfo.label}
+                            </span>
+                          </div>
+                        </td>
                         <td className="space-x-2 whitespace-nowrap px-6 py-4 text-right">
-                          {order.status !== "COMPLETED" && order.status !== "completed" && order.status !== "CANCELLED" && order.status !== "cancelled" && (
-                            <select value={order.status} onChange={(e) => handleUpdateStatus(order.id, e.target.value)} className="inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-coffee-500">
-                              <option value="PENDING">Chờ xác nhận</option>
-                              <option value="COMPLETED">Hoàn thành</option>
-                              <option value="CANCELLED">Hủy</option>
+                          {allowedNext.length > 0 && (
+                            <select
+                              value={normalizedStatus}
+                              onChange={(e) => handleUpdateStatus(order.id, normalizedStatus, e.target.value)}
+                              className="inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-coffee-500"
+                            >
+                              <option value={normalizedStatus} disabled>
+                                {statusInfo.label}
+                              </option>
+                              {allowedNext.map((nextStatus) => (
+                                <option key={nextStatus} value={nextStatus}>
+                                  {getStatusInfo(nextStatus).label}
+                                </option>
+                              ))}
                             </select>
                           )}
                           <button onClick={() => handleViewDetail(order.id)} className="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 hover:text-blue-800">
@@ -279,12 +359,12 @@ const AdminOrdersPage = () => {
             </table>
           </div>
         )}
-        
+
         {/* Pagination Logic at bottom */}
-        {!isLoading && Math.ceil(filteredOrders.length / itemsPerPage) > 1 && (
+        {!isLoading && totalPages > 1 && (
           <Pagination
-            currentPage={Math.min(currentPage, Math.ceil(filteredOrders.length / itemsPerPage))}
-            totalPages={Math.ceil(filteredOrders.length / itemsPerPage)}
+            currentPage={safeCurrentPage}
+            totalPages={totalPages}
             onPageChange={setCurrentPage}
           />
         )}
@@ -306,7 +386,20 @@ const AdminOrdersPage = () => {
                     <div><p className="text-sm text-gray-600">Số điện thoại</p><p className="font-medium">{selectedOrder.phoneNumber}</p></div>
                     <div className="col-span-2"><p className="text-sm text-gray-600">Địa chỉ</p><p className="font-medium">{selectedOrder.shipAddress}</p></div>
                     <div><p className="text-sm text-gray-600">Thời gian đặt</p><p className="font-medium">{formatDate(selectedOrder.orderDate)}</p></div>
-                    <div><p className="text-sm text-gray-600">Trạng thái</p><span className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${getStatusInfo(selectedOrder.status).color}`}>{getStatusInfo(selectedOrder.status).label}</span></div>
+                    <div><p className="text-sm text-gray-600">Trạng thái đơn hàng</p><span className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${getStatusInfo(selectedOrder.status).color}`}>{getStatusInfo(selectedOrder.status).label}</span></div>
+                    <div className="col-span-2">
+                      <p className="text-sm text-gray-600">Thanh toán</p>
+                      <div className="mt-1 flex items-center gap-2">
+                        {selectedOrder.paymentMethodName && (
+                          <span className="font-medium text-gray-900">
+                            {selectedOrder.paymentMethodName}
+                          </span>
+                        )}
+                        <span className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${getPaymentStatusInfo(selectedOrder.paymentStatus).color}`}>
+                          {getPaymentStatusInfo(selectedOrder.paymentStatus).label}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                   <div className="border-t pt-4">
                     <h4 className="mb-3 font-semibold">Sản phẩm</h4>

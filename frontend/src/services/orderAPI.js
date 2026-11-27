@@ -48,6 +48,11 @@ const orderAPI = {
     return await axiosInstance.put(`/orders/${orderId}/cancel`);
   },
 
+  // User: Xác nhận đã nhận hàng (SHIPPING -> COMPLETED)
+  confirmReceived: async (orderId) => {
+    return await axiosInstance.put(`/orders/${orderId}/confirm-received`);
+  },
+
   // Admin: Lấy tất cả đơn hàng
   getAllOrders: async (page = 1, limit = 10, status = null) => {
     const params = { page, limit };
@@ -59,11 +64,7 @@ const orderAPI = {
 
   // Admin: Cập nhật trạng thái đơn hàng
   updateOrderStatus: async (orderId, status) => {
-    return await axiosInstance.put(
-      `/orders/${orderId}/status`,
-      { status },
-      { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
-    );
+    return await axiosInstance.put(`/orders/${orderId}/status`, { status });
   },
 };
 

@@ -26,6 +26,7 @@ const getLogicalStatus = (orderStatus, orderId, vnpayPaidIds) => {
   if (normalizedStatus === "COMPLETED") return "COMPLETED";
   if (normalizedStatus === "CANCELLED") return "CANCELLED";
   if (normalizedStatus === "SHIPPING") return "SHIPPING";
+  if (normalizedStatus === "PAID") return "PAID";
 
   // PENDING + đã thanh toán VNPay → trạng thái riêng "PAID"
   if (normalizedStatus === "PENDING" && vnpayPaidIds.includes(orderIdNum)) {

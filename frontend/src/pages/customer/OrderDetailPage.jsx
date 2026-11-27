@@ -32,21 +32,21 @@ const getDisplayConfig = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => 
   const normalizedOrderStatus = String(orderStatus || "").toUpperCase();
   const normalizedPaymentStatus = String(paymentStatus || "").toUpperCase();
 
-  if (normalizedPaymentStatus === "SUCCESS" || normalizedOrderStatus === "COMPLETED") {
-    return {
-      label: "Thanh toán thành công",
-      icon: CheckCircle,
-      color: "text-green-600",
-      bg: "bg-green-50",
-    };
-  }
-
-  if (normalizedPaymentStatus === "FAILED" || normalizedOrderStatus === "CANCELLED") {
+  if (normalizedOrderStatus === "CANCELLED" || normalizedPaymentStatus === "FAILED") {
     return {
       label: "Đã hủy đơn",
       icon: XCircle,
       color: "text-red-600",
       bg: "bg-red-50",
+    };
+  }
+
+  if (normalizedOrderStatus === "COMPLETED") {
+    return {
+      label: "Hoàn thành",
+      icon: CheckCircle,
+      color: "text-green-600",
+      bg: "bg-green-50",
     };
   }
 
@@ -59,7 +59,11 @@ const getDisplayConfig = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => 
     };
   }
 
-  if (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(Number(orderId))) {
+  if (
+    normalizedOrderStatus === "PAID" ||
+    normalizedPaymentStatus === "SUCCESS" ||
+    (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(Number(orderId)))
+  ) {
     return {
       label: "Thanh toán thành công",
       icon: CheckCircle,
@@ -83,6 +87,7 @@ const getTimeline = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => {
 
   const isSuccess =
     normalizedPaymentStatus === "SUCCESS" ||
+    normalizedOrderStatus === "PAID" ||
     normalizedOrderStatus === "COMPLETED" ||
     (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(orderIdNum));
 
@@ -100,13 +105,15 @@ const getTimeline = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => {
     { key: "PENDING", label: "Chờ xử lý" },
     { key: "PAID", label: "Thanh toán thành công" },
     { key: "SHIPPING", label: "Đang giao hàng" },
+    { key: "COMPLETED", label: "Hoàn thành" },
   ];
 
   let currentStep = "PENDING";
   if (isSuccess) currentStep = "PAID";
   if (normalizedOrderStatus === "SHIPPING") currentStep = "SHIPPING";
+  if (normalizedOrderStatus === "COMPLETED") currentStep = "COMPLETED";
 
-  const stepOrder = ["PENDING", "PAID", "SHIPPING"];
+  const stepOrder = ["PENDING", "PAID", "SHIPPING", "COMPLETED"];
   const currentIndex = stepOrder.indexOf(currentStep);
 
   return allSteps.map((step, index) => ({
@@ -190,11 +197,11 @@ const OrderDetailPage = () => {
 
     setIsConfirming(true);
     try {
-      await orderAPI.updateOrderStatus(id, "COMPLETED");
+      await orderAPI.confirmReceived(id);
       toast.success("Cảm ơn bạn đã xác nhận nhận hàng!");
       await refreshOrder();
-    } catch {
-      toast.error("Không thể xác nhận nhận hàng");
+    } catch (error) {
+      toast.error(error?.message || error?.error || "Không thể xác nhận nhận hàng");
     } finally {
       setIsConfirming(false);
     }
@@ -233,6 +240,7 @@ const OrderDetailPage = () => {
 
   const isSuccess =
     normalizedPaymentStatus === "SUCCESS" ||
+    normalizedOrderStatus === "PAID" ||
     normalizedOrderStatus === "COMPLETED" ||
     (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(orderId));
 
@@ -273,7 +281,7 @@ const OrderDetailPage = () => {
         <div className="mb-6 rounded-lg bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-xl font-bold text-gray-900">Tiến trình đơn hàng</h2>
           <div
-            className={`grid gap-3 ${timeline.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"
+            className={`grid gap-3 ${timeline.length === 2 ? "md:grid-cols-2" : "md:grid-cols-4"
               }`}
           >
             {timeline.map((step) => (
