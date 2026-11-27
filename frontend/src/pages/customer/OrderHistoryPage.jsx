@@ -5,6 +5,10 @@ import { orderAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
 import { formatCurrency } from "../../utils/formatDate";
+import {
+  handleProductImageError,
+  resolveProductImageSrc,
+} from "../../utils/productImage";
 
 const getVnpayPaidOrderIds = () => {
   try {
@@ -46,12 +50,6 @@ const getStatusLabelText = (logicalStatus) => {
     default:
       return logicalStatus;
   }
-};
-
-const getImageSrc = (imageUrl) => {
-  if (!imageUrl) return "https://via.placeholder.com/160x160?text=Coffee";
-  if (imageUrl.startsWith("http")) return imageUrl;
-  return imageUrl.replace(/^\.\//, "/");
 };
 
 const TABS = [
@@ -153,11 +151,10 @@ const OrderHistoryPage = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`min-w-[120px] flex-1 whitespace-nowrap rounded-xl py-3 text-center text-sm font-semibold transition-all duration-300 md:text-base ${
-                activeTab === tab.id
-                  ? "scale-[1.02] bg-coffee-600 text-white shadow-md shadow-coffee-600/20"
-                  : "text-gray-700 hover:bg-white/60 hover:text-coffee-700"
-              }`}
+              className={`min-w-[120px] flex-1 whitespace-nowrap rounded-xl py-3 text-center text-sm font-semibold transition-all duration-300 md:text-base ${activeTab === tab.id
+                ? "scale-[1.02] bg-coffee-600 text-white shadow-md shadow-coffee-600/20"
+                : "text-gray-700 hover:bg-white/60 hover:text-coffee-700"
+                }`}
             >
               {tab.label}
             </button>
@@ -221,8 +218,8 @@ const OrderHistoryPage = () => {
                             {logicalStatus === "COMPLETED"
                               ? "Giao thành công"
                               : logicalStatus === "PAID"
-                              ? "Đã thanh toán"
-                              : "Đơn nhận nhanh"}
+                                ? "Đã thanh toán"
+                                : "Đơn nhận nhanh"}
                           </span>
                         </>
                       )}
@@ -241,8 +238,9 @@ const OrderHistoryPage = () => {
                         >
                           <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl border-2 border-white/60 bg-white/50 shadow-sm sm:h-24 sm:w-24">
                             <img
-                              src={getImageSrc(item.imageUrl)}
+                              src={resolveProductImageSrc(item.imageUrl || item.image_url)}
                               alt={item.productName || item.product?.name}
+                              onError={handleProductImageError}
                               className="h-full w-full object-cover mix-blend-multiply"
                             />
                           </div>
@@ -285,14 +283,14 @@ const OrderHistoryPage = () => {
                         {logicalStatus === "COMPLETED"
                           ? "Giao hàng thành công"
                           : logicalStatus === "PAID"
-                          ? "Thanh toán thành công, chờ xử lý đơn"
-                          : logicalStatus === "SHIPPING"
-                          ? "Đơn hàng đang được vận chuyển"
-                          : logicalStatus === "CANCELLED"
-                          ? "Đơn đã bị hủy do thay đổi hoặc lỗi mạng"
-                          : logicalStatus === "PENDING"
-                          ?"Đang xử lý đơn hàng"                          
-                          : "Vui lòng thanh toán hoặc chờ bộ phận xử lý"}
+                            ? "Thanh toán thành công, chờ xử lý đơn"
+                            : logicalStatus === "SHIPPING"
+                              ? "Đơn hàng đang được vận chuyển"
+                              : logicalStatus === "CANCELLED"
+                                ? "Đơn đã bị hủy do thay đổi hoặc lỗi mạng"
+                                : logicalStatus === "PENDING"
+                                  ? "Đang xử lý đơn hàng"
+                                  : "Vui lòng thanh toán hoặc chờ bộ phận xử lý"}
                       </div>
                       <div className="flex flex-wrap gap-2 sm:gap-3">
                         {logicalStatus === "PENDING" && (

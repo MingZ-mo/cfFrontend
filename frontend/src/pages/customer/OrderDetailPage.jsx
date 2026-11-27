@@ -14,6 +14,10 @@ import useToastStore from "../../stores/useToastStore";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
 import Button from "../../components/ui/Button";
 import { formatCurrency } from "../../utils/formatDate";
+import {
+  handleProductImageError,
+  resolveProductImageSrc,
+} from "../../utils/productImage";
 
 const getVnpayPaidOrderIds = () => {
   try {
@@ -109,12 +113,6 @@ const getTimeline = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => {
     ...step,
     completed: index <= currentIndex,
   }));
-};
-
-const getImageSrc = (imageUrl) => {
-  if (!imageUrl) return "https://via.placeholder.com/160x160?text=Coffee";
-  if (imageUrl.startsWith("http")) return imageUrl;
-  return imageUrl.replace(/^\.\//, "/");
 };
 
 const OrderDetailPage = () => {
@@ -275,18 +273,16 @@ const OrderDetailPage = () => {
         <div className="mb-6 rounded-lg bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-xl font-bold text-gray-900">Tiến trình đơn hàng</h2>
           <div
-            className={`grid gap-3 ${
-              timeline.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"
-            }`}
+            className={`grid gap-3 ${timeline.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"
+              }`}
           >
             {timeline.map((step) => (
               <div
                 key={step.key}
-                className={`rounded-lg border p-4 ${
-                  step.completed
-                    ? "border-coffee-300 bg-coffee-50"
-                    : "border-gray-200 bg-gray-50"
-                }`}
+                className={`rounded-lg border p-4 ${step.completed
+                  ? "border-coffee-300 bg-coffee-50"
+                  : "border-gray-200 bg-gray-50"
+                  }`}
               >
                 <p className="text-sm font-semibold text-gray-900">{step.label}</p>
               </div>
@@ -307,8 +303,9 @@ const OrderDetailPage = () => {
                     className="flex gap-4 border-b border-gray-200 pb-4 last:border-0"
                   >
                     <img
-                      src={getImageSrc(item.imageUrl)}
+                      src={resolveProductImageSrc(item.imageUrl || item.image_url)}
                       alt={item.productName || item.product?.name}
+                      onError={handleProductImageError}
                       className="h-20 w-20 rounded-lg object-cover"
                     />
                     <div className="flex-1">

@@ -13,6 +13,10 @@ import {
 import { inventoryAPI, importAPI, productAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
 import { formatDate } from "../../utils/formatDate";
+import {
+  handleProductImageError,
+  resolveProductImageSrc,
+} from "../../utils/productImage";
 
 const WarehouseDashboardPage = () => {
   const toast = useToastStore();
@@ -36,7 +40,7 @@ const WarehouseDashboardPage = () => {
           importAPI.getAllImports(1, 10).catch(() => ({ data: [] })),
           productAPI.getAllProducts().catch(() => ({ data: [] })),
         ]);
-        
+
       // Normalize data
       const inventoryData = Array.isArray(inventoryRes.data.inventory)
         ? inventoryRes.data.inventory
@@ -48,7 +52,7 @@ const WarehouseDashboardPage = () => {
 
       const importsData = Array.isArray(importsRes.data.imports)
         ? importsRes.data.imports
-        :[];
+        : [];
 
       const productsData = Array.isArray(productsRes.data)
         ? productsRes.data
@@ -194,10 +198,14 @@ const WarehouseDashboardPage = () => {
                     className="flex items-center justify-between p-3 bg-red-50 rounded-lg border border-red-200"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10">
+                      <div className="w-10 h-10 overflow-hidden rounded-lg">
                         <img
-                          src={`../.${product.imageUrl || "default.jpg"}`}
+                          src={resolveProductImageSrc(
+                            product.imageUrl || product.image_url,
+                          )}
                           alt={product.product_name || "N/A"}
+                          onError={handleProductImageError}
+                          className="w-full h-full object-cover"
                         />
                       </div>
 
@@ -261,7 +269,7 @@ const WarehouseDashboardPage = () => {
                       </div>
                     </div>
                     {importItem.paymentStatus === "PAID" ||
-                    importItem.payment_status === "PAID" ? (
+                      importItem.payment_status === "PAID" ? (
                       <CheckCircle className="w-5 h-5 text-green-600" />
                     ) : (
                       <Clock className="w-5 h-5 text-yellow-600" />

@@ -18,28 +18,22 @@ import { productAPI } from "../../services";
 import useCartStore from "../../stores/useCartStore";
 import useToastStore from "../../stores/useToastStore";
 import { formatCurrency } from "../../utils/formatDate";
+import {
+  handleProductImageError,
+  resolveProductImageSrc,
+} from "../../utils/productImage";
 
 const normalizeProductId = (value) => String(value ?? "");
-
-const getProductImageSrc = (imageUrl) => {
-  if (!imageUrl) {
-    return "https://via.placeholder.com/900x900?text=Coffee";
-  }
-
-  if (imageUrl.startsWith("http")) {
-    return imageUrl;
-  }
-
-  return imageUrl.replace(/^\.\//, "/");
-};
 
 const ProductDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const toast = useToastStore();
+  const toastSuccess = useToastStore((state) => state.success);
+  const toastError = useToastStore((state) => state.error);
   const { addToCart } = useCartStore();
 
   const [product, setProduct] = useState(null);
+  const [selectedVariant, setSelectedVariant] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -51,15 +45,30 @@ const ProductDetailPage = () => {
       setIsLoading(true);
       try {
         const response = await productAPI.getProductById(id);
-        setProduct(response.data);
+        const fetchedProduct = response.data;
+        if (!fetchedProduct || Number(fetchedProduct.isActive) === 0) {
+          setProduct(null);
+          setSelectedVariant(null);
+          setRelatedProducts([]);
+          return;
+        }
+
+        setProduct(fetchedProduct);
+        setSelectedVariant(
+          Array.isArray(fetchedProduct.variants) && fetchedProduct.variants.length > 0
+            ? fetchedProduct.variants[0]
+            : null,
+        );
+        setQuantity(1);
 
         // Fetch related products (same category)
-        if (response.data?.categoryId) {
-          const allProducts = await productAPI.getAllProducts(1, 20);
+        if (fetchedProduct?.categoryId) {
+          const allProducts = await productAPI.getAllProducts(1, 20, true);
           const related = (allProducts.data || [])
             .filter(
               (p) =>
-                p.categoryId === response.data.categoryId &&
+                Number(p.isActive) !== 0 &&
+                p.categoryId === fetchedProduct.categoryId &&
                 normalizeProductId(p.id) !== normalizeProductId(id)
             )
             .slice(0, 4);
@@ -68,41 +77,60 @@ const ProductDetailPage = () => {
       } catch (error) {
         console.error("Lỗi khi tải chi tiết sản phẩm:", error);
         setProduct(null);
+        setSelectedVariant(null);
         setRelatedProducts([]);
-        toast.error("Không thể tải thông tin sản phẩm");
+        toastError("Không thể tải thông tin sản phẩm");
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchProductDetail();
-  }, [id, navigate, toast]);
+  }, [id, toastError]);
+
+  const effectivePrice = selectedVariant
+    ? Number(
+        selectedVariant.finalPrice ??
+          Number(product?.price || 0) + Number(selectedVariant.additionalPrice || 0),
+      )
+    : Number(product?.price || 0);
+
+  const handleQuantityChange = (rawValue) => {
+    const digits = String(rawValue).replace(/\D/g, "");
+    if (!digits) {
+      setQuantity(1);
+      return;
+    }
+    const parsed = parseInt(digits, 10);
+    const maxStock = Math.max(1, Number(product?.stockQuantity || 1));
+    setQuantity(Math.min(maxStock, Math.max(1, parsed)));
+  };
 
   const handleAddToCart = async () => {
     if (!product?.stockQuantity || quantity > product.stockQuantity) {
-      toast.error("Số lượng vượt quá tồn kho hiện có");
+      toastError("Số lượng vượt quá tồn kho hiện có");
       return;
     }
 
     try {
-      await addToCart(product.id, quantity);
-      toast.success(`Đã thêm ${quantity} sản phẩm vào giỏ hàng`);
+      await addToCart(product.id, quantity, selectedVariant?.id || null);
+      toastSuccess(`Đã thêm ${quantity} sản phẩm vào giỏ hàng`);
     } catch (error) {
-      toast.error("Không thể thêm vào giỏ hàng");
+      toastError(error?.message || "Không thể thêm vào giỏ hàng");
     }
   };
 
   const handleBuyNow = async () => {
     if (!product?.stockQuantity || quantity > product.stockQuantity) {
-      toast.error("Số lượng vượt quá tồn kho hiện có");
+      toastError("Số lượng vượt quá tồn kho hiện có");
       return;
     }
 
     try {
-      await addToCart(product.id, quantity);
+      await addToCart(product.id, quantity, selectedVariant?.id || null);
       navigate("/cart");
     } catch (error) {
-      toast.error("Không thể thực hiện");
+      toastError(error?.message || "Không thể thực hiện");
     }
   };
 
@@ -142,8 +170,8 @@ const ProductDetailPage = () => {
 
   // Mock images array (in real app, comes from backend)
   const images = product.images?.length
-    ? product.images.map(getProductImageSrc)
-    : [getProductImageSrc(product.imageUrl)];
+    ? product.images.map(resolveProductImageSrc)
+    : [resolveProductImageSrc(product.imageUrl || product.image_url)];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -171,6 +199,7 @@ const ProductDetailPage = () => {
                   key={selectedImage}
                   src={images[selectedImage]}
                   alt={product.name}
+                  onError={handleProductImageError}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
@@ -184,9 +213,8 @@ const ProductDetailPage = () => {
                 className="absolute top-4 right-4 p-3 bg-white rounded-full shadow-md hover:scale-110 transition-transform"
               >
                 <Heart
-                  className={`w-6 h-6 ${
-                    isLiked ? "fill-red-500 text-red-500" : "text-gray-400"
-                  }`}
+                  className={`w-6 h-6 ${isLiked ? "fill-red-500 text-red-500" : "text-gray-400"
+                    }`}
                 />
               </button>
 
@@ -205,15 +233,15 @@ const ProductDetailPage = () => {
                   <button
                     key={index}
                     onClick={() => setSelectedImage(index)}
-                    className={`aspect-square rounded-lg overflow-hidden border-2 transition-all ${
-                      selectedImage === index
-                        ? "border-coffee-600"
-                        : "border-transparent hover:border-gray-300"
-                    }`}
+                    className={`aspect-square rounded-lg overflow-hidden border-2 transition-all ${selectedImage === index
+                      ? "border-coffee-600"
+                      : "border-transparent hover:border-gray-300"
+                      }`}
                   >
                     <img
                       src={img}
                       alt={`${product.name} ${index + 1}`}
+                      onError={handleProductImageError}
                       className="w-full h-full object-cover"
                     />
                   </button>
@@ -234,11 +262,10 @@ const ProductDetailPage = () => {
                 {[...Array(5)].map((_, i) => (
                   <Star
                     key={i}
-                    className={`w-5 h-5 ${
-                      i < Math.floor(product.rating || 4.5)
-                        ? "fill-yellow-400 text-yellow-400"
-                        : "text-gray-300"
-                    }`}
+                    className={`w-5 h-5 ${i < Math.floor(product.rating || 4.5)
+                      ? "fill-yellow-400 text-yellow-400"
+                      : "text-gray-300"
+                      }`}
                   />
                 ))}
               </div>
@@ -251,7 +278,7 @@ const ProductDetailPage = () => {
             <div className="mb-6">
               <div className="flex items-baseline gap-3">
                 <span className="text-4xl font-bold text-coffee-600">
-                  {formatCurrency(product.price)}
+                  {formatCurrency(effectivePrice)}
                 </span>
                 {product.originalPrice && (
                   <span className="text-xl text-gray-400 line-through">
@@ -263,14 +290,44 @@ const ProductDetailPage = () => {
                 <p className="text-green-600 font-medium mt-1">
                   Tiết kiệm{" "}
                   {Math.round(
-                    ((product.originalPrice - product.price) /
+                    ((product.originalPrice - effectivePrice) /
                       product.originalPrice) *
-                      100
+                    100
                   )}
                   %
                 </p>
               )}
             </div>
+
+            {/* Variants */}
+            {Array.isArray(product.variants) && product.variants.length > 0 && (
+              <div className="mb-6">
+                <h3 className="font-semibold text-gray-900 mb-3">Phân loại</h3>
+                <div className="flex flex-wrap gap-2">
+                  {product.variants.map((variant) => {
+                    const isSelected = selectedVariant?.id === variant.id;
+                    const variantPrice = Number(
+                      variant.finalPrice ??
+                        Number(product.price || 0) + Number(variant.additionalPrice || 0),
+                    );
+                    return (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        onClick={() => setSelectedVariant(variant)}
+                        className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+                          isSelected
+                            ? "border-coffee-600 bg-coffee-50 text-coffee-700"
+                            : "border-gray-300 bg-white text-gray-700 hover:border-coffee-400"
+                        }`}
+                      >
+                        {variant.name} ({formatCurrency(variantPrice)})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Description */}
             <div className="mb-6">
@@ -283,9 +340,8 @@ const ProductDetailPage = () => {
             {/* Stock Status */}
             <div className="mb-6">
               <p
-                className={`font-medium ${
-                  product.stockQuantity > 0 ? "text-green-600" : "text-red-600"
-                }`}
+                className={`font-medium ${product.stockQuantity > 0 ? "text-green-600" : "text-red-600"
+                  }`}
               >
                 {product.stockQuantity > 0
                   ? `Còn ${product.stockQuantity} sản phẩm`
@@ -299,14 +355,23 @@ const ProductDetailPage = () => {
               <div className="flex items-center gap-4">
                 <div className="flex items-center border border-gray-300 rounded-lg">
                   <button
-                  
+                    type="button"
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
                     className="p-3 hover:bg-gray-100 transition-colors"
                   >
                     <Minus className="w-5 h-5" />
                   </button>
-                  <span className="px-6 font-semibold">{quantity}</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={quantity}
+                    onChange={(e) => handleQuantityChange(e.target.value)}
+                    disabled={Number(product.stockQuantity || 0) <= 0}
+                    className="w-16 text-center font-semibold bg-transparent outline-none"
+                    aria-label="Số lượng mua"
+                  />
                   <button
+                    type="button"
                     onClick={() =>
                       setQuantity(
                         Math.min(

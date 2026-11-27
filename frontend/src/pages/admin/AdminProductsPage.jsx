@@ -18,42 +18,13 @@ import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import Pagination from "../../components/ui/Pagination";
 import { exportToCsv } from "../../utils/exportCSV";
-
-const PRODUCT_IMAGE_PREFIX = "/asset/img/products/";
-const PRODUCT_IMAGE_PLACEHOLDER =
-  "data:image/svg+xml;utf8," +
-  encodeURIComponent(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-      <rect width="128" height="128" rx="18" fill="#f1e3d3" />
-      <path d="M41 36h33c9.4 0 17 7.6 17 17v5c0 9.4-7.6 17-17 17H54c-7.2 0-13-5.8-13-13V36Z" fill="#8b5e3c" />
-      <path d="M74 45h7c7.2 0 13 5.8 13 13s-5.8 13-13 13h-4" fill="none" stroke="#8b5e3c" stroke-width="6" stroke-linecap="round" />
-      <path d="M49 86c5 6 11 9 18 9s13-3 18-9" fill="none" stroke="#c08a5b" stroke-width="6" stroke-linecap="round" />
-      <text x="64" y="112" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#6f4b2f">Coffee</text>
-    </svg>
-  `);
-
-const normalizeProductImagePath = (value) => {
-  if (!value) return "";
-  if (value.startsWith("http")) return value;
-  if (value.startsWith("/asset/")) return value;
-  if (value.startsWith("./asset/")) return value.replace(/^\./, "");
-  const filename = value.split("/").pop();
-  return filename ? `${PRODUCT_IMAGE_PREFIX}${filename}` : value;
-};
-
-const resolveProductImageSrc = (value) => {
-  const normalized = normalizeProductImagePath(value);
-
-  if (!normalized) {
-    return PRODUCT_IMAGE_PLACEHOLDER;
-  }
-
-  if (normalized.startsWith("http")) {
-    return normalized;
-  }
-
-  return normalized.replace(/^\.\//, "/");
-};
+import {
+  PRODUCT_IMAGE_PLACEHOLDER,
+  PRODUCT_IMAGE_PREFIX,
+  handleProductImageError,
+  normalizeProductImagePath,
+  resolveProductImageSrc,
+} from "../../utils/productImage";
 
 const isDeletedProduct = (product) => {
   const value = product?.isActive;
@@ -303,8 +274,8 @@ const AdminProductsPage = () => {
       console.error("Error saving product:", error);
       toast.error(
         error?.errors?.[0]?.msg ||
-          error?.message ||
-          "Không thể lưu sản phẩm",
+        error?.message ||
+        "Không thể lưu sản phẩm",
       );
     }
   };
@@ -375,12 +346,12 @@ const AdminProductsPage = () => {
       const categoryOk =
         filters.categoryId === "all" ||
         String(product.categoryId || product.category_id) ===
-          String(filters.categoryId);
+        String(filters.categoryId);
 
       const supplierOk =
         filters.supplierId === "all" ||
         String(product.supplierId || product.supplier_id) ===
-          String(filters.supplierId);
+        String(filters.supplierId);
 
       const stockQty = Number(product.stockQuantity || 0);
       const stockOk =
@@ -647,9 +618,7 @@ const AdminProductsPage = () => {
                             src={resolveProductImageSrc(product.imageUrl || product.image_url)}
                             alt={product.name}
                             className="w-12 h-12 rounded-lg object-cover"
-                            onError={(e) => {
-                              e.target.src = PRODUCT_IMAGE_PLACEHOLDER;
-                            }}
+                            onError={handleProductImageError}
                           />
                           <div>
                             <div className="font-medium text-gray-900">
@@ -677,8 +646,8 @@ const AdminProductsPage = () => {
                         <span className="font-medium text-gray-700">
                           {Number(product.costPrice || product.cost_price || 0) > 0
                             ? formatPrice(
-                                Number(product.costPrice || product.cost_price || 0),
-                              )
+                              Number(product.costPrice || product.cost_price || 0),
+                            )
                             : "Chưa có"}
                         </span>
                       </td>
@@ -689,13 +658,12 @@ const AdminProductsPage = () => {
                       </td>
                       <td className="px-6 py-4">
                         <span
-                          className={`px-3 py-1 rounded-full text-xs font-medium ${
-                            (product.stockQuantity || 0) > 10
-                              ? "bg-green-100 text-green-800"
-                              : (product.stockQuantity || 0) > 0
+                          className={`px-3 py-1 rounded-full text-xs font-medium ${(product.stockQuantity || 0) > 10
+                            ? "bg-green-100 text-green-800"
+                            : (product.stockQuantity || 0) > 0
                               ? "bg-yellow-100 text-yellow-800"
                               : "bg-red-100 text-red-800"
-                          }`}
+                            }`}
                         >
                           {product.stockQuantity || 0}
                         </span>
@@ -734,7 +702,7 @@ const AdminProductsPage = () => {
             </table>
           </div>
         )}
-        
+
         {/* Pagination Logic at bottom */}
         {!isLoading && totalPages > 1 && (
           <Pagination
@@ -889,7 +857,7 @@ const AdminProductsPage = () => {
                       >
                         <option value="">Chọn nhà cung cấp</option>
 
-                         {supplierList.map((sup) => (
+                        {supplierList.map((sup) => (
                           <option key={sup.id} value={sup.id}>
                             {sup.name}
                           </option>
@@ -919,10 +887,10 @@ const AdminProductsPage = () => {
                               setImagePreview(
                                 editingProduct
                                   ? normalizeProductImagePath(
-                                      editingProduct.imageUrl ||
-                                        editingProduct.image_url ||
-                                        "",
-                                    )
+                                    editingProduct.imageUrl ||
+                                    editingProduct.image_url ||
+                                    "",
+                                  )
                                   : "",
                               );
                             }
@@ -989,18 +957,14 @@ const AdminProductsPage = () => {
                             }
                             alt="Preview"
                             className="w-32 h-32 object-cover rounded-lg"
-                            onError={(e) => {
-                              e.target.src = PRODUCT_IMAGE_PLACEHOLDER;
-                            }}
+                            onError={handleProductImageError}
                           />
                         ) : formData.imageUrl ? (
                           <img
                             src={resolveProductImageSrc(formData.imageUrl)}
                             alt="Preview"
                             className="w-32 h-32 object-cover rounded-lg"
-                            onError={(e) => {
-                              e.target.src = PRODUCT_IMAGE_PLACEHOLDER;
-                            }}
+                            onError={handleProductImageError}
                           />
                         ) : null}
                       </div>

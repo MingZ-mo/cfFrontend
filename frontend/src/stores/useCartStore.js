@@ -105,11 +105,10 @@ const useCartStore = create((set, get) => ({
   },
 
   // Thêm vào giỏ hàng
-  addToCart: async (productId, quantity = 1) => {
+  addToCart: async (productId, quantity = 1, variantId = null) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await cartAPI.addToCart(productId, quantity);
-      // console.log("Add to cart response:", response); // Debug log
+      await cartAPI.addToCart(productId, quantity, variantId);
       await get().fetchCart(); // Refresh giỏ hàng
       return true;
     } catch (error) {

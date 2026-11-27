@@ -16,6 +16,10 @@ import provinceAPI from "../../services/provinceAPI";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import { formatCurrency } from "../../utils/formatDate";
+import {
+  handleProductImageError,
+  resolveProductImageSrc,
+} from "../../utils/productImage";
 
 const PAYMENT_METHOD_CONFIG = {
   COD: {
@@ -41,21 +45,10 @@ const unwrapListData = (response) => {
   return Array.isArray(data) ? data : [];
 };
 
-const getImageSrc = (imageUrl) => {
-  if (!imageUrl) {
-    return "https://via.placeholder.com/120x120?text=Coffee";
-  }
-
-  if (imageUrl.startsWith("http")) {
-    return imageUrl;
-  }
-
-  return imageUrl.replace(/^\.\//, "/");
-};
-
 const CheckoutPage = () => {
   const navigate = useNavigate();
-  const toast = useToastStore();
+  const toastSuccess = useToastStore((state) => state.success);
+  const toastError = useToastStore((state) => state.error);
   const { items, fetchCart } = useCartStore();
   const { user } = useAuthStore();
 
@@ -117,7 +110,7 @@ const CheckoutPage = () => {
         setProvinces(data);
       } catch (error) {
         console.error("Error fetching provinces:", error);
-        toast.error("Không thể tải danh sách tỉnh thành");
+        toastError("Không thể tải danh sách tỉnh thành");
       }
     };
 
@@ -127,7 +120,7 @@ const CheckoutPage = () => {
         const response = await addressAPI.getMyAddresses();
         const addresses = unwrapListData(response);
         setSavedAddresses(addresses);
-        
+
         // Nếu có địa chỉ lưu, mặc định chọn mode "existing" và địa chỉ đầu tiên
         if (Array.isArray(addresses) && addresses.length > 0) {
           setAddressMode("existing");
@@ -147,14 +140,15 @@ const CheckoutPage = () => {
 
     fetchProvinces();
     fetchSavedAddresses();
-  }, [toast]);
+  }, [toastError]);
 
   useEffect(() => {
     const fetchCoupons = async () => {
       try {
         const response = await couponAPI.getAllCoupons();
-        const coupons = response?.data?.data?.coupons || [];
-        setAvailableCoupons(coupons);
+        const coupons =
+          response?.data?.coupons || response?.data?.data?.coupons || [];
+        setAvailableCoupons(Array.isArray(coupons) ? coupons : []);
       } catch (error) {
         console.error("Error fetching coupons:", error);
       }
@@ -222,7 +216,7 @@ const CheckoutPage = () => {
       setDistricts(data.districts || []);
     } catch (error) {
       console.error("Error fetching districts:", error);
-      toast.error("Không thể tải danh sách quận/huyện");
+      toastError("Không thể tải danh sách quận/huyện");
     }
   };
 
@@ -244,7 +238,7 @@ const CheckoutPage = () => {
       setWards(data.wards || []);
     } catch (error) {
       console.error("Error fetching wards:", error);
-      toast.error("Không thể tải danh sách phường/xã");
+      toastError("Không thể tải danh sách phường/xã");
     }
   };
 
@@ -259,71 +253,78 @@ const CheckoutPage = () => {
     setSelectedWard(ward);
   };
 
-  const handleApplyCoupon = () => {
-    if (!couponCode.trim()) {
-      toast.error("Vui lòng nhập mã giảm giá");
+  const handleApplyCoupon = async () => {
+    const normalizedCode = couponCode.trim().toUpperCase();
+    if (!normalizedCode) {
+      toastError("Vui lòng nhập mã giảm giá");
       return;
     }
 
     setIsValidatingCoupon(true);
 
-    const foundCoupon = availableCoupons.find(
-      (coupon) => coupon.code.toUpperCase() === couponCode.toUpperCase(),
-    );
+    try {
+      const response = await couponAPI.validateCoupon(normalizedCode);
+      const verified = response?.data || response;
+      const couponId = verified?.couponId || verified?.id;
+      const discountPercent = Number(verified?.discountPercent || 0);
 
-    if (!foundCoupon) {
-      toast.error("Mã giảm giá không tồn tại");
+      if (!couponId || discountPercent <= 0) {
+        toastError("Mã giảm giá không hợp lệ hoặc đã hết hạn");
+        return;
+      }
+
+      const matchedCoupon = {
+        id: couponId,
+        code: verified.code || normalizedCode,
+        discountPercent,
+      };
+      const discount = Math.min(
+        selectedTotalPrice,
+        Math.round((selectedTotalPrice * discountPercent) / 100),
+      );
+
+      setAppliedCoupon(matchedCoupon);
+      setDiscountAmount(discount);
+      toastSuccess(`Áp dụng mã giảm giá ${discountPercent}% thành công!`);
+    } catch (error) {
+      const fallbackCoupon = availableCoupons.find(
+        (coupon) => String(coupon.code || "").toUpperCase() === normalizedCode,
+      );
+      if (!fallbackCoupon || error?.message) {
+        toastError(error?.message || "Mã giảm giá không hợp lệ hoặc đã hết hạn");
+        return;
+      }
+      const discount = Math.min(
+        selectedTotalPrice,
+        Math.round((selectedTotalPrice * Number(fallbackCoupon.discountPercent || 0)) / 100),
+      );
+      setAppliedCoupon(fallbackCoupon);
+      setDiscountAmount(discount);
+      toastSuccess(`Áp dụng mã giảm giá ${fallbackCoupon.discountPercent}% thành công!`);
+    } finally {
       setIsValidatingCoupon(false);
-      return;
     }
-
-    const currentDate = new Date();
-    const startDate = new Date(foundCoupon.validFrom || foundCoupon.startDate);
-    const endDate = new Date(foundCoupon.validUntil || foundCoupon.endDate);
-
-    if (currentDate < startDate) {
-      toast.error("Mã giảm giá chưa bắt đầu hiệu lực");
-      setIsValidatingCoupon(false);
-      return;
-    }
-
-    if (currentDate > endDate) {
-      toast.error("Mã giảm giá đã hết hạn");
-      setIsValidatingCoupon(false);
-      return;
-    }
-
-    if (foundCoupon.currentUsage >= foundCoupon.usageLimit) {
-      toast.error("Mã giảm giá đã hết lượt sử dụng");
-      setIsValidatingCoupon(false);
-      return;
-    }
-
-    const discount = (selectedTotalPrice * foundCoupon.discountPercent) / 100;
-
-    setAppliedCoupon(foundCoupon);
-    setDiscountAmount(discount);
-    toast.success(`Áp dụng mã giảm giá ${foundCoupon.discountPercent}% thành công!`);
-    setIsValidatingCoupon(false);
   };
 
   const handleRemoveCoupon = () => {
     setCouponCode("");
     setAppliedCoupon(null);
     setDiscountAmount(0);
-    toast.success("Đã xóa mã giảm giá");
+    toastSuccess("Đã xóa mã giảm giá");
   };
 
-  const finalPrice = selectedTotalPrice - discountAmount;
+  const finalPrice = Math.max(0, Math.round(selectedTotalPrice - discountAmount));
   const selectedPaymentConfig =
     PAYMENT_METHOD_CONFIG[formData.paymentMethod] || PAYMENT_METHOD_CONFIG.COD;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (isSubmitting) return;
+
     // Validate - phần nào phụ thuộc vào addressMode
     if (!formData.fullName || !formData.phoneNumber) {
-      toast.error("Vui lòng điền đầy đủ thông tin cá nhân");
+      toastError("Vui lòng điền đầy đủ thông tin cá nhân");
       return;
     }
 
@@ -333,7 +334,7 @@ const CheckoutPage = () => {
         (address) => Number(address.id) === Number(selectedAddressId),
       );
       if (!selectedAddressId || !selectedAddress) {
-        toast.error("Vui lòng chọn địa chỉ giao hàng");
+        toastError("Vui lòng chọn địa chỉ giao hàng");
         return;
       }
     } else if (addressMode === "new") {
@@ -345,13 +346,25 @@ const CheckoutPage = () => {
         !selectedDistrict ||
         !selectedWard
       ) {
-        toast.error("Vui lòng điền đầy đủ thông tin địa chỉ mới");
+        toastError("Vui lòng điền đầy đủ thông tin địa chỉ mới");
         return;
       }
     }
 
-    if (!items || items.length === 0) {
-      toast.error("Giỏ hàng trống");
+    if (!items || items.length === 0 || !selectedItems || selectedItems.length === 0) {
+      toastError("Giỏ hàng trống hoặc chưa có sản phẩm nào được chọn");
+      return;
+    }
+
+    const inactiveOrOutOfStock = selectedItems.find(
+      (item) =>
+        Number(item.isActive) === 0 ||
+        Number(item.stockQuantity ?? 0) < Number(item.quantity || 1),
+    );
+    if (inactiveOrOutOfStock) {
+      toastError(
+        `Sản phẩm "${inactiveOrOutOfStock.productName || inactiveOrOutOfStock.name}" đã hết hàng hoặc ngừng kinh doanh`,
+      );
       return;
     }
 
@@ -363,6 +376,7 @@ const CheckoutPage = () => {
         cartItems: selectedItems.map((item) => ({
           cartItemId: item.id || item.cartItemId,
           productId: item.productId || item.product_id,
+          variantId: item.variantId || null,
           quantity: item.quantity,
         })),
         couponId: appliedCoupon?.id || null,
@@ -405,7 +419,7 @@ const CheckoutPage = () => {
           throw new Error("Không nhận được đường dẫn thanh toán VNPay");
         }
 
-        toast.success("Đơn hàng đã được tạo. Đang chuyển sang VNPay...");
+        toastSuccess("Đơn hàng đã được tạo. Đang chuyển sang VNPay...");
         window.location.assign(paymentData.paymentUrl);
         return;
       }
@@ -414,19 +428,19 @@ const CheckoutPage = () => {
       setOrderSuccess(true);
       await fetchCart();
 
-      toast.success("Đặt hàng thành công!");
+      toastSuccess("Đặt hàng thành công!");
 
       setTimeout(() => {
         navigate("/profile/orders");
       }, 3000);
     } catch (error) {
       console.error("Lỗi khi đặt hàng:", error);
-      toast.error(
+      toastError(
         error?.message ||
-          (createdOrderId
-            ? `Đơn hàng #${createdOrderId} đã tạo nhưng chưa hoàn tất xử lý.`
-            : null) ||
-          "Không thể đặt hàng. Vui lòng thử lại",
+        (createdOrderId
+          ? `Đơn hàng #${createdOrderId} đã tạo nhưng chưa hoàn tất xử lý.`
+          : null) ||
+        "Không thể đặt hàng. Vui lòng thử lại",
       );
     } finally {
       setIsSubmitting(false);
@@ -514,7 +528,7 @@ const CheckoutPage = () => {
                 {/* Address selection mode */}
                 <div className="mb-6 border-t border-white/25 pt-6">
                   <p className="mb-4 text-sm font-semibold text-gray-700">Chọn địa chỉ giao hàng</p>
-                  
+
                   {/* Mode selection toggle */}
                   <div className="mb-5 flex gap-3">
                     {savedAddresses.length > 0 && (
@@ -551,11 +565,10 @@ const CheckoutPage = () => {
                       {savedAddresses.map((addr) => (
                         <label
                           key={addr.id}
-                          className={`glass-card flex cursor-pointer gap-4 rounded-[20px] border p-3 transition-all ${
-                            selectedAddressId === addr.id
-                              ? "border-coffee-400 bg-coffee-50/50"
-                              : "border-white/25 hover:border-coffee-200"
-                          }`}
+                          className={`glass-card flex cursor-pointer gap-4 rounded-[20px] border p-3 transition-all ${selectedAddressId === addr.id
+                            ? "border-coffee-400 bg-coffee-50/50"
+                            : "border-white/25 hover:border-coffee-200"
+                            }`}
                         >
                           <input
                             type="radio"
@@ -567,11 +580,10 @@ const CheckoutPage = () => {
                           <div className="flex-1">
                             <div className="flex items-center gap-2">
                               <p className="font-semibold text-gray-900">{addr.receiverName}</p>
-                              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                                addr.addressType === 'home'
-                                  ? 'bg-blue-100 text-blue-700'
-                                  : 'bg-orange-100 text-orange-700'
-                              }`}>
+                              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${addr.addressType === 'home'
+                                ? 'bg-blue-100 text-blue-700'
+                                : 'bg-orange-100 text-orange-700'
+                                }`}>
                                 {addr.addressType === 'home' ? 'Nhà' : 'Văn phòng'}
                               </span>
                               {addr.isDefault && (
@@ -720,11 +732,10 @@ const CheckoutPage = () => {
                     return (
                       <label
                         key={method.code}
-                        className={`glass-card flex items-center gap-3 rounded-[24px] p-4 transition-all ${
-                          method.enabled
-                            ? "cursor-pointer hover:-translate-y-0.5"
-                            : "cursor-not-allowed opacity-60"
-                        }`}
+                        className={`glass-card flex items-center gap-3 rounded-[24px] p-4 transition-all ${method.enabled
+                          ? "cursor-pointer hover:-translate-y-0.5"
+                          : "cursor-not-allowed opacity-60"
+                          }`}
                       >
                         <input
                           type="radio"
@@ -763,14 +774,18 @@ const CheckoutPage = () => {
                     selectedItems.map((item) => (
                       <div key={item.id} className="flex gap-3">
                         <img
-                          src={getImageSrc(item.imageUrl)}
+                          src={resolveProductImageSrc(item.imageUrl || item.image_url)}
                           alt={item.name}
+                          onError={handleProductImageError}
                           className="h-16 w-16 rounded-lg object-cover"
                         />
                         <div className="flex-1">
                           <p className="line-clamp-2 text-sm font-medium text-gray-900">
-                            {item.name}
+                            {item.name || item.productName}
                           </p>
+                          {item.variantName && (
+                            <p className="text-xs text-coffee-700">Phân loại: {item.variantName}</p>
+                          )}
                           <p className="text-sm text-gray-600">
                             {item.quantity} x {formatCurrency(item.unitPrice)}
                           </p>

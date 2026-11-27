@@ -9,18 +9,22 @@ const cartAPI = {
   },
 
   // Thêm sản phẩm vào giỏ hàng
-  addToCart: async (productId, quantity = 1) => {
-    return await axiosInstance.post('/cart/add', 
-      { productId, quantity },
-      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }}
+  addToCart: async (productId, quantity = 1, variantId = null) => {
+    const payload = { productId, quantity };
+    if (variantId !== null && variantId !== undefined) {
+      payload.variantId = variantId;
+    }
+    return await axiosInstance.post('/cart/add',
+      payload,
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
     );
   },
 
   // Cập nhật số lượng sản phẩm trong giỏ
   updateCartItem: async (cartItemId, quantity) => {
-    return await axiosInstance.put(`/cart/update/${cartItemId}`, 
+    return await axiosInstance.put(`/cart/update/${cartItemId}`,
       { quantity },
-      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }}
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
     );
   },
 

@@ -23,11 +23,13 @@ const HomePage = () => {
     const fetchHomeData = async () => {
       try {
         const [productsRes, couponsRes] = await Promise.all([
-          productAPI.getAllProducts(1, 8),
+          productAPI.getAllProducts(1, 8, true),
           couponAPI.getAllCoupons().catch(() => ({ data: [] })),
         ]);
 
-        const products = productsRes.data || [];
+        const products = (productsRes.data || []).filter(
+          (product) => Number(product.isActive) !== 0,
+        );
         setFeaturedProducts(products.slice(0, 4));
         setPromotionProducts(products.slice(4, 8));
 

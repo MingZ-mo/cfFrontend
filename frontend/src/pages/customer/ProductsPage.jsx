@@ -11,7 +11,7 @@ const ITEMS_PER_PAGE = 6;
 
 const ProductsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useToastStore();
+  const toastError = useToastStore((state) => state.error);
   const [allProducts, setAllProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,11 +40,14 @@ const ProductsPage = () => {
     const fetchProducts = async () => {
       setIsLoading(true);
       try {
-        const response = await productAPI.getAllProducts();
-        setAllProducts(Array.isArray(response.data) ? response.data : []);
+        const response = await productAPI.getAllProducts(1, 20, true);
+        const activeProducts = Array.isArray(response.data)
+          ? response.data.filter((product) => Number(product.isActive) !== 0)
+          : [];
+        setAllProducts(activeProducts);
       } catch (error) {
         console.error("Lỗi khi tải sản phẩm:", error);
-        toast.error(error?.message || "Không thể tải danh sách sản phẩm");
+        toastError(error?.message || "Không thể tải danh sách sản phẩm");
         setAllProducts([]);
       } finally {
         setIsLoading(false);
@@ -52,7 +55,7 @@ const ProductsPage = () => {
     };
 
     fetchProducts();
-  }, [toast]);
+  }, [toastError]);
 
   useEffect(() => {
     setCurrentPage(1);

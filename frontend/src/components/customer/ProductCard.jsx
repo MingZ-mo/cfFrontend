@@ -4,18 +4,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import useCartStore from "../../stores/useCartStore";
 import useToastStore from "../../stores/useToastStore";
-
-const getProductImageSrc = (imageUrl) => {
-  if (!imageUrl) {
-    return "https://via.placeholder.com/600x600?text=Coffee";
-  }
-
-  if (imageUrl.startsWith("http")) {
-    return imageUrl;
-  }
-
-  return imageUrl.replace(/^\.\//, "/");
-};
+import {
+  handleProductImageError,
+  resolveProductImageSrc,
+} from "../../utils/productImage";
 
 const ProductCard = ({ product }) => {
   const [isLiked, setIsLiked] = useState(false);
@@ -47,8 +39,9 @@ const ProductCard = ({ product }) => {
       >
         <div className="relative aspect-square overflow-hidden bg-white/30">
           <img
-            src={getProductImageSrc(product.imageUrl)}
+            src={resolveProductImageSrc(product.imageUrl || product.image_url)}
             alt={product.name}
+            onError={handleProductImageError}
             className="h-full w-full object-cover"
           />
 
@@ -60,9 +53,8 @@ const ProductCard = ({ product }) => {
             className="glass-card absolute right-3 top-3 rounded-full p-2 transition-transform hover:scale-110"
           >
             <Heart
-              className={`h-5 w-5 ${
-                isLiked ? "fill-red-500 text-red-500" : "text-slate-500"
-              }`}
+              className={`h-5 w-5 ${isLiked ? "fill-red-500 text-red-500" : "text-slate-500"
+                }`}
             />
           </button>
 

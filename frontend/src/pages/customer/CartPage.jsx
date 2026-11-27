@@ -7,6 +7,10 @@ import useToastStore from "../../stores/useToastStore";
 import Button from "../../components/ui/Button";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
 import { formatCurrency } from "../../utils/formatDate";
+import {
+  handleProductImageError,
+  resolveProductImageSrc,
+} from "../../utils/productImage";
 
 const CartPage = () => {
   const navigate = useNavigate();
@@ -138,6 +142,19 @@ const CartPage = () => {
       toast.error("Vui lòng chọn ít nhất một sản phẩm để thanh toán");
       return;
     }
+
+    const unavailableItem = selectedItems.find(
+      (item) =>
+        Number(item.isActive) === 0 ||
+        Number(item.stockQuantity ?? 0) < Number(item.quantity || 1),
+    );
+    if (unavailableItem) {
+      toast.error(
+        `Sản phẩm "${unavailableItem.name || unavailableItem.productName}" không còn đủ hàng hoặc đã ngừng kinh doanh. Vui lòng bỏ chọn hoặc xóa khỏi giỏ.`,
+      );
+      return;
+    }
+
     // Lưu danh sách selectedIds vào sessionStorage để CheckoutPage biết
     sessionStorage.setItem("checkout_selected_ids", JSON.stringify([...selectedIds]));
     navigate("/checkout");
@@ -217,11 +234,10 @@ const CartPage = () => {
                   key={item.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={`glass-card rounded-[28px] p-5 transition-all duration-200 ${
-                    isSelected
-                      ? "ring-2 ring-coffee-400/60 shadow-md shadow-coffee-100"
-                      : "opacity-75"
-                  }`}
+                  className={`glass-card rounded-[28px] p-5 transition-all duration-200 ${isSelected
+                    ? "ring-2 ring-coffee-400/60 shadow-md shadow-coffee-100"
+                    : "opacity-75"
+                    }`}
                 >
                   <div className="flex flex-col gap-4 md:flex-row">
                     {/* Checkbox */}
@@ -241,8 +257,11 @@ const CartPage = () => {
 
                     <Link to={`/products/${item.productId}`} className="flex-shrink-0">
                       <img
-                        src={item.imageUrl || "https://via.placeholder.com/150"}
-                        alt={item.name}
+                        src={resolveProductImageSrc(
+                          item.imageUrl || item.image_url || item.productImage,
+                        )}
+                        alt={item.name || item.productName}
+                        onError={handleProductImageError}
                         className="h-24 w-24 rounded-2xl object-cover"
                       />
                     </Link>
@@ -253,6 +272,20 @@ const CartPage = () => {
                           {item.name || item.productName}
                         </h3>
                       </Link>
+                      {item.variantName && (
+                        <p className="mb-1 text-xs font-medium text-coffee-700">
+                          Phân loại: {item.variantName}
+                        </p>
+                      )}
+                      {Number(item.isActive) === 0 ? (
+                        <p className="mb-2 text-xs font-semibold text-red-600">
+                          Sản phẩm này hiện đã ngừng kinh doanh
+                        </p>
+                      ) : item.priceChanged ? (
+                        <p className="mb-2 text-xs font-medium text-amber-600">
+                          Giá sản phẩm vừa được cập nhật theo giá mới nhất
+                        </p>
+                      ) : null}
                       <p className="mb-2 text-sm text-slate-500">{item.description}</p>
                       {maxStock !== null && (
                         <p className="mb-3 text-sm text-slate-500">Tồn kho: {maxStock}</p>

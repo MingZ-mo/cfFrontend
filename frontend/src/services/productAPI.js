@@ -32,9 +32,11 @@ const normalizeProductDetailResponse = (response) => {
 
 const productAPI = {
   // Lấy tất cả sản phẩm
-  getAllProducts: async (page = 1, limit = 20) => {
+  getAllProducts: async (page = 1, limit = 20, activeOnly = false) => {
+    const params = { page, limit };
+    if (activeOnly) params.activeOnly = true;
     const response = await axiosInstance.get("/product/", {
-      params: { page, limit },
+      params,
     });
     return normalizeProductListResponse(response);
   },

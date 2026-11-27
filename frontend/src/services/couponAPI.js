@@ -13,7 +13,7 @@ const couponAPI = {
 
   // Kiểm tra mã giảm giá có hợp lệ không
   validateCoupon: async (code) => {
-    return await axiosInstance.get(`/coupons/validate/${code}`);
+    return await axiosInstance.post("/coupons/verify", { code });
   },
 
   // Admin: Thêm mã giảm giá mới
