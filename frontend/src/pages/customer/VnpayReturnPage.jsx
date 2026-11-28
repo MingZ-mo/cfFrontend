@@ -19,29 +19,27 @@ import { formatCurrency, formatDate } from "../../utils/formatDate";
 
 const STATUS_STYLES = {
   success: {
-    badge: "bg-emerald-100 text-emerald-700",
-    panel:
-      "border-emerald-200/60 bg-[linear-gradient(135deg,rgba(236,253,245,0.42),rgba(236,253,245,0.18))] shadow-[0_18px_50px_rgba(16,185,129,0.10)]",
-    icon: "text-emerald-600",
+    badge: "bg-[#2F6B48]/12 text-[#2F6B48]",
+    panel: "border-[#2F6B48]/25 bg-white/75",
+    icon: "text-[#2F6B48]",
     title: "Thanh toán thành công",
   },
   pending: {
-    badge: "bg-sky-100 text-sky-700",
-    panel:
-      "border-sky-200/60 bg-[linear-gradient(135deg,rgba(239,246,255,0.46),rgba(239,246,255,0.18))] shadow-[0_18px_50px_rgba(14,165,233,0.10)]",
-    icon: "text-sky-600",
+    badge: "bg-[#C89252]/18 text-[#8B4A24]",
+    panel: "border-[#C89252]/35 bg-white/75",
+    icon: "text-[#8B4A24]",
     title: "Đang chờ hệ thống xác nhận",
   },
   failed: {
-    badge: "bg-amber-100 text-amber-700",
-    panel:
-      "border-amber-200/60 bg-[linear-gradient(135deg,rgba(255,251,235,0.42),rgba(255,251,235,0.18))] shadow-[0_18px_50px_rgba(245,158,11,0.10)]",
-    icon: "text-amber-500",
+    badge: "bg-[#A63A2B]/12 text-[#A63A2B]",
+    panel: "border-[#A63A2B]/25 bg-white/75",
+    icon: "text-[#A63A2B]",
     title: "Thanh toán chưa hoàn tất",
   },
 };
 
-const unwrapResponseData = (response) => response?.data?.data || response?.data || response;
+const unwrapResponseData = (response) =>
+  response?.data?.data || response?.data || response;
 
 const formatStatusLabel = (value, fallback) => {
   const map = {
@@ -60,14 +58,20 @@ const getResultState = ({ verifyResult, payment, order }) => {
   const paymentStatus = String(
     payment?.status || verifyResult?.paymentStatus || "",
   ).toUpperCase();
-  const orderStatus = String(order?.status || verifyResult?.orderStatus || "").toUpperCase();
+  const orderStatus = String(
+    order?.status || verifyResult?.orderStatus || "",
+  ).toUpperCase();
   const verifySuccess = Boolean(verifyResult?.success);
 
   if (paymentStatus === "FAILED" || orderStatus === "CANCELLED") {
     return "failed";
   }
 
-  if (paymentStatus === "SUCCESS" || orderStatus === "COMPLETED" || verifySuccess) {
+  if (
+    paymentStatus === "SUCCESS" ||
+    orderStatus === "COMPLETED" ||
+    verifySuccess
+  ) {
     return "success";
   }
 
@@ -109,28 +113,47 @@ const VnpayReturnPage = () => {
         // khi IPN chưa về (sandbox localhost không nhận IPN)
         if (verifyResult?.success && verifyResult?.orderId) {
           try {
-            const stored = JSON.parse(sessionStorage.getItem("vnpay_paid_orders") || "[]");
+            const stored = JSON.parse(
+              sessionStorage.getItem("vnpay_paid_orders") || "[]",
+            );
             if (!stored.includes(verifyResult.orderId)) {
               stored.push(verifyResult.orderId);
-              sessionStorage.setItem("vnpay_paid_orders", JSON.stringify(stored));
+              sessionStorage.setItem(
+                "vnpay_paid_orders",
+                JSON.stringify(stored),
+              );
             }
-          } catch (_) { /* ignore storage errors */ }
+          } catch (_) {
+            /* ignore storage errors */
+          }
         } else if (!verifyResult?.success && verifyResult?.orderId) {
           // Hủy/thất bại VNPay → xóa orderId nếu đã lưu nhầm trước đó
           try {
-            const stored = JSON.parse(sessionStorage.getItem("vnpay_paid_orders") || "[]");
+            const stored = JSON.parse(
+              sessionStorage.getItem("vnpay_paid_orders") || "[]",
+            );
             const filtered = stored.filter((id) => id !== verifyResult.orderId);
-            sessionStorage.setItem("vnpay_paid_orders", JSON.stringify(filtered));
-          } catch (_) { /* ignore storage errors */ }
+            sessionStorage.setItem(
+              "vnpay_paid_orders",
+              JSON.stringify(filtered),
+            );
+          } catch (_) {
+            /* ignore storage errors */
+          }
         }
 
         if (verifyResult?.orderId) {
           const fetchOrderContext = async () => {
-            const [orderResponse, paymentResponse, receiptResponse] = await Promise.all([
-              orderAPI.getOrderById(verifyResult.orderId).catch(() => null),
-              paymentAPI.getOrderPayment(verifyResult.orderId).catch(() => null),
-              receiptAPI.getReceiptsByOrderId(verifyResult.orderId).catch(() => null),
-            ]);
+            const [orderResponse, paymentResponse, receiptResponse] =
+              await Promise.all([
+                orderAPI.getOrderById(verifyResult.orderId).catch(() => null),
+                paymentAPI
+                  .getOrderPayment(verifyResult.orderId)
+                  .catch(() => null),
+                receiptAPI
+                  .getReceiptsByOrderId(verifyResult.orderId)
+                  .catch(() => null),
+              ]);
 
             const orderData = unwrapResponseData(orderResponse);
             const paymentData = unwrapResponseData(paymentResponse);
@@ -150,7 +173,11 @@ const VnpayReturnPage = () => {
             };
           };
 
-          const applyOrderContext = ({ orderData, paymentData, receiptData }) => {
+          const applyOrderContext = ({
+            orderData,
+            paymentData,
+            receiptData,
+          }) => {
             setOrder(orderData);
             setPayment(paymentData);
             setReceipt(receiptData);
@@ -171,8 +198,10 @@ const VnpayReturnPage = () => {
 
           if (
             verifyResult?.success &&
-            String(initialContext.paymentData?.status || "").toUpperCase() !== "SUCCESS" &&
-            String(initialContext.orderData?.status || "").toUpperCase() !== "COMPLETED"
+            String(initialContext.paymentData?.status || "").toUpperCase() !==
+              "SUCCESS" &&
+            String(initialContext.orderData?.status || "").toUpperCase() !==
+              "COMPLETED"
           ) {
             for (let attempt = 0; attempt < 4; attempt += 1) {
               await new Promise((resolve) => window.setTimeout(resolve, 1500));
@@ -190,8 +219,10 @@ const VnpayReturnPage = () => {
               }
 
               if (
-                String(nextContext.paymentData?.status || "").toUpperCase() === "SUCCESS" ||
-                String(nextContext.orderData?.status || "").toUpperCase() === "COMPLETED"
+                String(nextContext.paymentData?.status || "").toUpperCase() ===
+                  "SUCCESS" ||
+                String(nextContext.orderData?.status || "").toUpperCase() ===
+                  "COMPLETED"
               ) {
                 break;
               }
@@ -212,14 +243,15 @@ const VnpayReturnPage = () => {
 
   if (isLoading) {
     return (
-      <div className="page-shell min-h-screen px-3 py-10 md:px-6">
-        <div className="mx-auto max-w-2xl rounded-[32px] border border-white/25 p-10 text-center shadow-[0_14px_40px_rgba(64,33,12,0.08)] backdrop-blur-xl">
-          <LoaderCircle className="mx-auto mb-4 h-14 w-14 animate-spin text-coffee-600" />
-          <h1 className="text-2xl font-bold text-slate-900">
+      <div className="min-h-screen px-4 py-12 sm:px-6 lg:px-8">
+        <div className="glass-panel-strong mx-auto max-w-2xl rounded-3xl p-10 text-center">
+          <LoaderCircle className="mx-auto mb-4 h-12 w-12 animate-spin text-[#8B4A24]" />
+          <h1 className="font-display text-2xl font-bold text-[#1C1410]">
             Đang xác minh thanh toán VNPay
           </h1>
-          <p className="mt-3 text-slate-600">
-            Vui lòng chờ trong giây lát, chúng tôi đang đối chiếu kết quả giao dịch với hệ thống.
+          <p className="mt-3 text-sm text-[#5C4D43]">
+            Vui lòng chờ trong giây lát, hệ thống đang đối chiếu kết quả giao
+            dịch.
           </p>
         </div>
       </div>
@@ -228,21 +260,27 @@ const VnpayReturnPage = () => {
 
   if (!result) {
     return (
-      <div className="page-shell min-h-screen px-3 py-10 md:px-6">
-        <div className="mx-auto max-w-2xl rounded-[32px] border border-amber-200 bg-amber-50 p-10 text-center shadow-[0_14px_40px_rgba(64,33,12,0.08)]">
-          <AlertCircle className="mx-auto mb-4 h-14 w-14 text-amber-500" />
-          <h1 className="text-2xl font-bold text-slate-900">
+      <div className="min-h-screen px-4 py-12 sm:px-6 lg:px-8">
+        <div className="glass-card mx-auto max-w-2xl rounded-3xl p-10 text-center">
+          <AlertCircle className="mx-auto mb-4 h-12 w-12 text-[#8B4A24]" />
+          <h1 className="font-display text-2xl font-bold text-[#1C1410]">
             Chưa thể tải kết quả thanh toán
           </h1>
-          <p className="mt-3 text-slate-600">
+          <p className="mt-3 text-sm text-[#5C4D43]">
             {errorMessage || "Không tìm thấy dữ liệu giao dịch VNPay."}
           </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <Link to="/profile/orders">
-              <Button variant="outline">Xem lịch sử đơn hàng</Button>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/profile/orders"
+              className="rounded-full border border-[#1C1410]/[0.12] bg-white/85 px-6 py-2.5 text-sm font-semibold text-[#1C1410] transition-colors hover:bg-white"
+            >
+              Xem lịch sử đơn hàng
             </Link>
-            <Link to="/products">
-              <Button variant="primary">Tiếp tục mua sắm</Button>
+            <Link
+              to="/products"
+              className="glass-button px-6 py-2.5 text-sm font-semibold text-[#FAF7F2]"
+            >
+              Tiếp tục mua sắm
             </Link>
           </div>
         </div>
@@ -276,13 +314,18 @@ const VnpayReturnPage = () => {
     {
       label: "Trạng thái thanh toán",
       value: formatStatusLabel(
-        payment?.status || result.paymentStatus || (result.success ? "SUCCESS" : undefined),
+        payment?.status ||
+          result.paymentStatus ||
+          (result.success ? "SUCCESS" : undefined),
         result.message,
       ),
     },
     {
       label: "Trạng thái đơn hàng",
-      value: formatStatusLabel(order?.status || result.orderStatus, "Đang xử lý"),
+      value: formatStatusLabel(
+        order?.status || result.orderStatus,
+        "Đang xử lý",
+      ),
     },
     {
       label: "Phương thức",
@@ -311,7 +354,10 @@ const VnpayReturnPage = () => {
     },
     {
       label: "Mã thanh toán",
-      value: (payment?.id || result.paymentId) ? `#${payment?.id || result.paymentId}` : "N/A",
+      value:
+        payment?.id || result.paymentId
+          ? `#${payment?.id || result.paymentId}`
+          : "N/A",
     },
     {
       label: "Mô tả",
@@ -323,65 +369,69 @@ const VnpayReturnPage = () => {
     resultState === "success"
       ? String(payment?.status || "").toUpperCase() === "SUCCESS" ||
         String(order?.status || "").toUpperCase() === "COMPLETED"
-        ? result.message || "Giao dịch đã được xác nhận và đơn hàng đã hoàn tất."
+        ? result.message ||
+          "Giao dịch đã được xác nhận và đơn hàng đã hoàn tất."
         : "Thanh toán VNPay đã thành công. Hệ thống đang đồng bộ trạng thái đơn hàng."
       : resultState === "failed"
         ? result.message || "Giao dịch chưa thành công hoặc đã bị hủy."
         : "VNPay đã trả kết quả, nhưng hệ thống vẫn đang chờ IPN để chốt trạng thái cuối cùng.";
 
   return (
-    <div className="page-shell min-h-screen px-3 py-10 md:px-6">
+    <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl space-y-6">
         <div
-          className={`overflow-hidden rounded-[36px] border p-8 backdrop-blur-xl ${statusStyle.panel}`}
+          className={`glass-panel-strong rounded-3xl border p-6 sm:p-8 ${statusStyle.panel}`}
         >
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-4">
-              <div className="rounded-3xl border border-white/25 bg-white/[0.14] p-4 shadow-[0_10px_28px_rgba(64,33,12,0.06)] backdrop-blur-xl">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/80 shadow-sm">
                 {resultState === "success" ? (
-                  <CheckCircle2 className={`h-14 w-14 ${statusStyle.icon}`} />
+                  <CheckCircle2 className={`h-8 w-8 ${statusStyle.icon}`} />
                 ) : (
-                  <AlertCircle className={`h-14 w-14 ${statusStyle.icon}`} />
+                  <AlertCircle className={`h-8 w-8 ${statusStyle.icon}`} />
                 )}
               </div>
               <div>
                 <span
-                  className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] ${statusStyle.badge}`}
+                  className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${statusStyle.badge}`}
                 >
                   VNPay
                 </span>
-                <h1 className="mt-3 text-3xl font-bold text-slate-900">
+                <h1 className="mt-2.5 font-display text-2xl font-bold text-[#1C1410] sm:text-3xl">
                   {statusStyle.title}
                 </h1>
-                <p className="mt-3 max-w-2xl text-slate-600">{heroMessage}</p>
+                <p className="mt-2 max-w-2xl text-sm text-[#5C4D43]">
+                  {heroMessage}
+                </p>
               </div>
             </div>
 
-            <div className="rounded-[28px] border border-white/25 bg-white/[0.14] p-5 text-left shadow-[0_10px_28px_rgba(64,33,12,0.06)] backdrop-blur-xl">
-              <p className="text-sm text-slate-500">Số tiền đã xử lý</p>
-              <p className="mt-1 text-3xl font-bold text-coffee-700">
+            <div className="glass-surface rounded-2xl px-5 py-4 text-left">
+              <p className="text-xs font-medium text-[#8C7A6B]">
+                Số tiền đã xử lý
+              </p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-[#8B4A24] sm:text-3xl">
                 {formatCurrency(result.amount || order?.totalAmount || 0)}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-3">
           {summaryCards.map((card) => {
             const Icon = card.icon;
 
             return (
-              <div
-                key={card.label}
-                className="rounded-[28px] border border-white/22 bg-white/[0.10] p-5 shadow-[0_10px_28px_rgba(64,33,12,0.05)] backdrop-blur-xl"
-              >
+              <div key={card.label} className="glass-card rounded-3xl p-5">
                 <div className="flex items-center gap-3">
-                  <div className="rounded-2xl border border-white/20 bg-white/[0.12] p-3 backdrop-blur-xl">
-                    <Icon className="h-5 w-5 text-coffee-700" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#8B4A24]/[0.08] text-[#8B4A24]">
+                    <Icon className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm text-slate-500">{card.label}</p>
-                    <p className="truncate font-semibold text-slate-900">{card.value}</p>
+                    <p className="text-xs text-[#8C7A6B]">{card.label}</p>
+                    <p className="truncate font-semibold tabular-nums text-[#1C1410]">
+                      {card.value}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -389,88 +439,100 @@ const VnpayReturnPage = () => {
           })}
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="rounded-[32px] border border-white/22 bg-white/[0.10] p-6 shadow-[0_14px_36px_rgba(64,33,12,0.06)] backdrop-blur-xl">
-            <div className="flex items-center gap-3">
-              <BadgeCheck className="h-6 w-6 text-coffee-700" />
-              <h2 className="text-xl font-bold text-slate-900">Chi tiết giao dịch</h2>
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="glass-card rounded-3xl p-6 lg:col-span-7">
+            <div className="flex items-center gap-2.5">
+              <BadgeCheck className="h-5 w-5 text-[#8B4A24]" />
+              <h2 className="font-display text-xl font-bold text-[#1C1410]">
+                Chi tiết giao dịch
+              </h2>
             </div>
 
-            <div className="mt-6 space-y-4">
+            <div className="mt-5 space-y-3">
               {detailRows.map((row) => (
                 <div
                   key={row.label}
-                  className="flex items-center justify-between gap-4 rounded-[22px] border border-white/16 bg-white/[0.12] px-4 py-3 backdrop-blur-xl"
+                  className="glass-surface flex items-center justify-between gap-4 rounded-2xl px-4 py-3 text-sm"
                 >
-                  <span className="text-sm text-slate-500">{row.label}</span>
-                  <span className="font-semibold text-slate-900">{row.value}</span>
+                  <span className="text-[#5C4D43]">{row.label}</span>
+                  <span className="font-semibold tabular-nums text-[#1C1410]">
+                    {row.value}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="rounded-[32px] border border-white/22 bg-white/[0.10] p-6 shadow-[0_14px_36px_rgba(64,33,12,0.06)] backdrop-blur-xl">
-            <div className="flex items-center gap-3">
-              <ReceiptText className="h-6 w-6 text-coffee-700" />
-              <h2 className="text-xl font-bold text-slate-900">Biên nhận thanh toán</h2>
+          <div className="glass-card rounded-3xl p-6 lg:col-span-5">
+            <div className="flex items-center gap-2.5">
+              <ReceiptText className="h-5 w-5 text-[#8B4A24]" />
+              <h2 className="font-display text-xl font-bold text-[#1C1410]">
+                Biên nhận thanh toán
+              </h2>
             </div>
 
-            <div className="mt-6 space-y-4">
+            <div className="mt-5 space-y-3">
               {receiptRows.map((row) => (
                 <div
                   key={row.label}
-                  className="rounded-[22px] border border-white/16 bg-white/[0.12] px-4 py-3 backdrop-blur-xl"
+                  className="glass-surface rounded-2xl px-4 py-3 text-sm"
                 >
-                  <p className="text-sm text-slate-500">{row.label}</p>
-                  <p className="mt-1 font-semibold text-slate-900">{row.value}</p>
+                  <p className="text-xs text-[#8C7A6B]">{row.label}</p>
+                  <p className="mt-1 font-semibold tabular-nums text-[#1C1410]">
+                    {row.value}
+                  </p>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="rounded-[32px] border border-white/22 bg-white/[0.10] p-6 shadow-[0_14px_36px_rgba(64,33,12,0.06)] backdrop-blur-xl">
-            <div className="flex items-center gap-3">
-              <ShoppingBag className="h-6 w-6 text-coffee-700" />
-              <h2 className="text-xl font-bold text-slate-900">Thông tin đơn hàng</h2>
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="glass-card rounded-3xl p-6 lg:col-span-7">
+            <div className="flex items-center gap-2.5">
+              <ShoppingBag className="h-5 w-5 text-[#8B4A24]" />
+              <h2 className="font-display text-xl font-bold text-[#1C1410]">
+                Thông tin đơn hàng
+              </h2>
             </div>
 
-            <div className="mt-6 grid gap-3 md:grid-cols-2">
-              <div className="rounded-[22px] border border-white/16 bg-white/[0.12] px-4 py-3 backdrop-blur-xl">
-                <p className="text-sm text-slate-500">Mã đơn</p>
-                <p className="mt-1 font-semibold text-slate-900">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div className="glass-surface rounded-2xl px-4 py-3">
+                <p className="text-xs text-[#8C7A6B]">Mã đơn</p>
+                <p className="mt-1 text-sm font-semibold tabular-nums text-[#1C1410]">
                   {result.orderId ? `#${result.orderId}` : "N/A"}
                 </p>
               </div>
-              <div className="rounded-[22px] border border-white/16 bg-white/[0.12] px-4 py-3 backdrop-blur-xl">
-                <p className="text-sm text-slate-500">Tổng đơn hàng</p>
-                <p className="mt-1 font-semibold text-slate-900">
+              <div className="glass-surface rounded-2xl px-4 py-3">
+                <p className="text-xs text-[#8C7A6B]">Tổng đơn hàng</p>
+                <p className="mt-1 text-sm font-semibold tabular-nums text-[#8B4A24]">
                   {formatCurrency(order?.totalAmount || result.amount || 0)}
                 </p>
               </div>
-              <div className="rounded-[22px] border border-white/16 bg-white/[0.12] px-4 py-3 backdrop-blur-xl md:col-span-2">
-                <p className="text-sm text-slate-500">Địa chỉ giao hàng</p>
-                <p className="mt-1 font-semibold text-slate-900">
+              <div className="glass-surface rounded-2xl px-4 py-3 sm:col-span-2">
+                <p className="text-xs text-[#8C7A6B]">Địa chỉ giao hàng</p>
+                <p className="mt-1 text-sm font-semibold text-[#1C1410]">
                   {order?.shipAddress || "Đang cập nhật"}
                 </p>
               </div>
             </div>
 
-            <div className="mt-6 space-y-3">
+            <div className="mt-5 space-y-2.5">
               {orderItems.length > 0 ? (
                 orderItems.map((item, index) => (
                   <div
                     key={`${item.productId || item.id || index}-${index}`}
-                    className="flex items-center justify-between gap-4 rounded-[22px] border border-white/16 bg-white/[0.12] px-4 py-3 backdrop-blur-xl"
+                    className="glass-surface flex items-center justify-between gap-4 rounded-2xl px-4 py-3 text-sm"
                   >
                     <div>
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-[#1C1410]">
                         {item.productName || item.name || "Sản phẩm"}
                       </p>
-                      <p className="text-sm text-slate-500">Số lượng: {item.quantity}</p>
+                      <p className="text-xs tabular-nums text-[#8C7A6B]">
+                        Số lượng: {item.quantity}
+                      </p>
                     </div>
-                    <p className="font-semibold text-coffee-700">
+                    <p className="font-bold tabular-nums text-[#8B4A24]">
                       {formatCurrency(
                         Number(item.unitPrice || item.price || 0) *
                           Number(item.quantity || 0),
@@ -479,51 +541,58 @@ const VnpayReturnPage = () => {
                   </div>
                 ))
               ) : (
-                <div className="rounded-[22px] border border-dashed border-white/20 bg-white/[0.08] px-4 py-5 text-sm text-slate-500">
-                  Chi tiết sản phẩm sẽ hiển thị khi dữ liệu đơn hàng được đồng bộ.
+                <div className="rounded-2xl border border-dashed border-[#1C1410]/15 bg-white/40 px-4 py-4 text-xs text-[#5C4D43]">
+                  Chi tiết sản phẩm sẽ hiển thị khi dữ liệu đơn hàng được đồng
+                  bộ.
                 </div>
               )}
             </div>
           </div>
 
-          <div className="rounded-[32px] border border-white/22 bg-white/[0.10] p-6 shadow-[0_14px_36px_rgba(64,33,12,0.06)] backdrop-blur-xl">
-            <div className="flex items-center gap-3">
-              <ChevronRight className="h-6 w-6 text-coffee-700" />
-              <h2 className="text-xl font-bold text-slate-900">Hành động tiếp theo</h2>
+          <div className="glass-card rounded-3xl p-6 lg:col-span-5">
+            <div className="flex items-center gap-2.5">
+              <ChevronRight className="h-5 w-5 text-[#8B4A24]" />
+              <h2 className="font-display text-xl font-bold text-[#1C1410]">
+                Hành động tiếp theo
+              </h2>
             </div>
 
-            <div className="mt-6 flex flex-col gap-3">
+            <div className="mt-5 flex flex-col gap-3">
               {result.orderId && (
                 <Link to={`/orders/${result.orderId}`}>
-                  <Button variant="primary" className="w-full justify-center">
+                  <Button
+                    variant="primary"
+                    className="w-full justify-center rounded-full"
+                  >
                     Xem chi tiết đơn hàng
                   </Button>
                 </Link>
               )}
-              <Link to="/profile/orders">
-                <Button variant="outline" className="w-full justify-center">
-                  Xem lịch sử đơn hàng
-                </Button>
+              <Link
+                to="/profile/orders"
+                className="inline-flex w-full items-center justify-center rounded-full border border-[#1C1410]/[0.12] bg-white/85 py-3 text-sm font-semibold text-[#1C1410] transition-colors hover:bg-white"
+              >
+                Xem lịch sử đơn hàng
               </Link>
-              <Button
-                variant="ghost"
-                className="w-full justify-center"
+              <button
+                type="button"
                 onClick={() => window.location.reload()}
+                className="inline-flex w-full items-center justify-center rounded-full px-4 py-2.5 text-sm font-medium text-[#8B4A24] transition-colors hover:bg-[#8B4A24]/[0.08]"
               >
                 Kiểm tra trạng thái lại
-              </Button>
-              <Link to="/products">
-                <Button variant="ghost" className="w-full justify-center">
-                  Tiếp tục mua sắm
-                </Button>
+              </button>
+              <Link
+                to="/products"
+                className="inline-flex w-full items-center justify-center rounded-full px-4 py-2.5 text-sm font-medium text-[#5C4D43] transition-colors hover:text-[#1C1410]"
+              >
+                Tiếp tục mua sắm
               </Link>
             </div>
 
             {resultState !== "success" && (
-              <p className="mt-4 text-sm text-amber-700">
-                Nếu giao dịch đã trừ tiền nhưng trạng thái chưa cập nhật, khách
-                hàng nên liên hệ hỗ trợ. Chính sách tự hủy đơn quá hạn vẫn cần
-                backend xử lý để đồng bộ kho và trạng thái đơn.
+              <p className="mt-4 text-xs leading-relaxed text-[#8B4A24]">
+                Nếu giao dịch đã trừ tiền nhưng trạng thái chưa cập nhật, vui
+                lòng liên hệ bộ phận hỗ trợ để được kiểm tra ngay.
               </p>
             )}
           </div>

@@ -1,10 +1,16 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { ShoppingCart, Trash2, Plus, Minus, ArrowRight, CheckSquare, Square } from "lucide-react";
+import {
+  ShoppingCart,
+  Trash2,
+  Plus,
+  Minus,
+  ArrowRight,
+  CheckSquare,
+  Square,
+} from "lucide-react";
 import useCartStore from "../../stores/useCartStore";
 import useToastStore from "../../stores/useToastStore";
-import Button from "../../components/ui/Button";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency } from "../../utils/formatDate";
@@ -17,7 +23,8 @@ const CartPage = () => {
   useDocumentTitle("Giỏ hàng");
   const navigate = useNavigate();
   const toast = useToastStore();
-  const { items, isLoading, fetchCart, updateQuantity, removeFromCart } = useCartStore();
+  const { items, isLoading, fetchCart, updateQuantity, removeFromCart } =
+    useCartStore();
   const [draftQuantities, setDraftQuantities] = useState({});
   const [quantityErrors, setQuantityErrors] = useState({});
   // Checkbox selection state - mặc định chọn tất cả
@@ -30,7 +37,9 @@ const CartPage = () => {
   // Khi items thay đổi, đồng bộ draft quantities & giữ những id còn tồn tại
   useEffect(() => {
     setDraftQuantities(
-      Object.fromEntries((items || []).map((item) => [item.id, String(item.quantity ?? 1)])),
+      Object.fromEntries(
+        (items || []).map((item) => [item.id, String(item.quantity ?? 1)]),
+      ),
     );
     setQuantityErrors({});
     // Thêm các item mới vào selected mặc định
@@ -70,7 +79,10 @@ const CartPage = () => {
     () => (items || []).filter((item) => selectedIds.has(item.id)),
     [items, selectedIds],
   );
-  const selectedTotalItems = selectedItems.reduce((sum, i) => sum + (i.quantity || 0), 0);
+  const selectedTotalItems = selectedItems.reduce(
+    (sum, i) => sum + (i.quantity || 0),
+    0,
+  );
   const selectedTotalPrice = selectedItems.reduce(
     (sum, i) => sum + (i.unitPrice || 0) * (i.quantity || 0),
     0,
@@ -84,9 +96,11 @@ const CartPage = () => {
   const validateQuantity = (value, item) => {
     if (!value) return "Vui lòng nhập số lượng";
     const quantity = Number(value);
-    if (!Number.isInteger(quantity) || quantity <= 0) return "Chỉ được nhập số nguyên dương";
+    if (!Number.isInteger(quantity) || quantity <= 0)
+      return "Chỉ được nhập số nguyên dương";
     const maxStock = getMaxStock(item);
-    if (maxStock !== null && quantity > maxStock) return `Chỉ còn ${maxStock} sản phẩm trong kho`;
+    if (maxStock !== null && quantity > maxStock)
+      return `Chỉ còn ${maxStock} sản phẩm trong kho`;
     return "";
   };
 
@@ -121,7 +135,10 @@ const CartPage = () => {
     const errorMessage = validateQuantity(draftValue, item);
     if (errorMessage) {
       setQuantityErrors((prev) => ({ ...prev, [item.id]: errorMessage }));
-      setDraftQuantities((prev) => ({ ...prev, [item.id]: String(item.quantity ?? 1) }));
+      setDraftQuantities((prev) => ({
+        ...prev,
+        [item.id]: String(item.quantity ?? 1),
+      }));
       toast.error(errorMessage);
       return;
     }
@@ -158,13 +175,16 @@ const CartPage = () => {
     }
 
     // Lưu danh sách selectedIds vào sessionStorage để CheckoutPage biết
-    sessionStorage.setItem("checkout_selected_ids", JSON.stringify([...selectedIds]));
+    sessionStorage.setItem(
+      "checkout_selected_ids",
+      JSON.stringify([...selectedIds]),
+    );
     navigate("/checkout");
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen px-3 py-8 md:px-6">
+      <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <SkeletonLoader className="h-96" />
         </div>
@@ -174,16 +194,25 @@ const CartPage = () => {
 
   if (!items || items.length === 0) {
     return (
-      <div className="min-h-screen px-3 py-10 md:px-6">
+      <div className="min-h-screen px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-xl">
-          <div className="glass-panel-strong rounded-[32px] p-12 text-center">
-            <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-white/45">
-              <ShoppingCart className="h-12 w-12 text-slate-400" />
+          <div className="glass-card rounded-3xl p-10 text-center sm:p-12">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#8B4A24]/[0.08] text-[#8B4A24]">
+              <ShoppingCart className="h-9 w-9" />
             </div>
-            <h2 className="mb-3 text-2xl font-bold text-slate-900">Giỏ hàng trống</h2>
-            <p className="mb-6 text-slate-600">Bạn chưa có sản phẩm nào trong giỏ hàng.</p>
-            <Link to="/products">
-              <Button variant="primary">Khám phá sản phẩm</Button>
+            <h1 className="mt-6 font-display text-2xl font-bold text-[#1C1410] sm:text-3xl">
+              Giỏ hàng của bạn đang trống
+            </h1>
+            <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-[#5C4D43]">
+              Hãy chọn một vài gói cà phê rang mộc phù hợp gu pha để bắt đầu đơn
+              hàng.
+            </p>
+            <Link
+              to="/products"
+              className="glass-button mt-7 inline-flex items-center gap-2 px-7 py-3.5 text-sm font-semibold text-[#FAF7F2]"
+            >
+              <span>Khám phá sản phẩm</span>
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -192,37 +221,50 @@ const CartPage = () => {
   }
 
   return (
-    <div className="min-h-screen px-3 py-6 md:px-6 md:py-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <div className="glass-panel-strong rounded-[32px] px-6 py-8 md:px-8">
-          <h1 className="text-3xl font-bold text-slate-900">Giỏ hàng của bạn</h1>
-          <p className="mt-2 text-slate-600">{items.length} sản phẩm trong giỏ.</p>
+    <div className="min-h-screen pb-16 pt-2 md:pb-24 md:pt-4">
+      <div className="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="flex flex-col gap-2 border-b border-[#1C1410]/[0.08] pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8B4A24]">
+              Đơn hàng đang chọn
+            </span>
+            <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#1C1410] sm:text-4xl">
+              Giỏ hàng của bạn
+            </h1>
+          </div>
+          <p className="text-sm font-medium tabular-nums text-[#5C4D43]">
+            {items.length} sản phẩm trong giỏ
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Danh sách sản phẩm */}
-          <div className="space-y-3 lg:col-span-2">
+        {/* 2-Column Layout */}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          {/* Left: Cart Items */}
+          <div className="space-y-4 lg:col-span-8">
             {/* Select-all bar */}
-            <div className="glass-card flex items-center gap-3 rounded-2xl px-5 py-3">
+            <div className="glass-surface flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5 sm:px-5">
               <button
+                type="button"
                 onClick={toggleSelectAll}
-                className="flex items-center gap-2 text-sm font-semibold text-slate-700 transition-colors hover:text-coffee-700"
+                className="flex items-center gap-2.5 text-sm font-semibold text-[#1C1410] transition-colors hover:text-[#8B4A24]"
                 aria-label="Chọn tất cả"
               >
                 {allSelected ? (
-                  <CheckSquare className="h-5 w-5 text-coffee-600" />
+                  <CheckSquare className="h-5 w-5 text-[#8B4A24]" />
                 ) : someSelected ? (
-                  <CheckSquare className="h-5 w-5 text-coffee-400" />
+                  <CheckSquare className="h-5 w-5 text-[#C89252]" />
                 ) : (
-                  <Square className="h-5 w-5 text-slate-400" />
+                  <Square className="h-5 w-5 text-[#8C7A6B]" />
                 )}
-                <span>
-                  {allSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
-                </span>
+                <span>{allSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}</span>
               </button>
+
               {selectedIds.size > 0 && (
-                <span className="ml-auto text-xs text-slate-500">
-                  Đã chọn <strong className="text-coffee-700">{selectedIds.size}</strong>/{items.length} sản phẩm
+                <span className="text-xs font-medium tabular-nums text-[#5C4D43]">
+                  Đã chọn{" "}
+                  <strong className="text-[#8B4A24]">{selectedIds.size}</strong>
+                  /{items.length} món
                 </span>
               )}
             </div>
@@ -232,174 +274,228 @@ const CartPage = () => {
               const isSelected = selectedIds.has(item.id);
 
               return (
-                <motion.div
+                <article
                   key={item.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`glass-card rounded-[28px] p-5 transition-all duration-200 ${isSelected
-                    ? "ring-2 ring-coffee-400/60 shadow-md shadow-coffee-100"
-                    : "opacity-75"
-                    }`}
+                  className={`glass-card rounded-3xl p-4 transition-all duration-300 sm:p-5 ${
+                    isSelected
+                      ? "ring-1 ring-[#8B4A24]/30"
+                      : "opacity-75"
+                  }`}
                 >
-                  <div className="flex flex-col gap-4 md:flex-row">
+                  <div className="flex items-start gap-3 sm:gap-4">
                     {/* Checkbox */}
-                    <div className="flex flex-shrink-0 items-start pt-1 md:pt-3">
-                      <button
-                        onClick={() => toggleSelectItem(item.id)}
-                        className="flex-shrink-0 transition-transform hover:scale-110"
-                        aria-label={`${isSelected ? "Bỏ chọn" : "Chọn"} ${item.name || item.productName}`}
-                      >
-                        {isSelected ? (
-                          <CheckSquare className="h-5 w-5 text-coffee-600" />
-                        ) : (
-                          <Square className="h-5 w-5 text-slate-400" />
-                        )}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleSelectItem(item.id)}
+                      className="mt-1 shrink-0 transition-transform active:scale-95"
+                      aria-label={`${isSelected ? "Bỏ chọn" : "Chọn"} ${item.name || item.productName}`}
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="h-5 w-5 text-[#8B4A24]" />
+                      ) : (
+                        <Square className="h-5 w-5 text-[#8C7A6B]" />
+                      )}
+                    </button>
 
-                    <Link to={`/products/${item.productId}`} className="flex-shrink-0">
+                    {/* Thumbnail */}
+                    <Link
+                      to={`/products/${item.productId}`}
+                      className="shrink-0 overflow-hidden rounded-2xl bg-[#F2EAE0]"
+                    >
                       <img
                         src={resolveProductImageSrc(
                           item.imageUrl || item.image_url || item.productImage,
                         )}
                         alt={item.name || item.productName}
                         onError={handleProductImageError}
-                        className="h-24 w-24 rounded-2xl object-cover"
+                        className="h-20 w-20 object-cover transition-transform duration-300 hover:scale-105 sm:h-24 sm:w-24"
                       />
                     </Link>
 
+                    {/* Content */}
                     <div className="min-w-0 flex-1">
-                      <Link to={`/products/${item.productId}`}>
-                        <h3 className="mb-1 text-lg font-semibold text-slate-900 transition-colors hover:text-coffee-700">
-                          {item.name || item.productName}
-                        </h3>
-                      </Link>
-                      {item.variantName && (
-                        <p className="mb-1 text-xs font-medium text-coffee-700">
-                          Phân loại: {item.variantName}
-                        </p>
-                      )}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link to={`/products/${item.productId}`}>
+                            <h2 className="line-clamp-2 font-display text-base font-semibold leading-snug text-[#1C1410] transition-colors hover:text-[#8B4A24] sm:text-lg">
+                              {item.name || item.productName}
+                            </h2>
+                          </Link>
+
+                          {item.variantName && (
+                            <span className="mt-1 inline-block rounded-full bg-[#8B4A24]/[0.08] px-2.5 py-0.5 text-xs font-medium text-[#8B4A24]">
+                              {item.variantName}
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemove(item.id)}
+                          aria-label={`Xóa ${item.name || item.productName}`}
+                          className="shrink-0 rounded-full p-2 text-[#8C7A6B] transition-colors hover:bg-[#A63A2B]/10 hover:text-[#A63A2B]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
                       {Number(item.isActive) === 0 ? (
-                        <p className="mb-2 text-xs font-semibold text-red-600">
+                        <p className="mt-1.5 text-xs font-semibold text-[#A63A2B]">
                           Sản phẩm này hiện đã ngừng kinh doanh
                         </p>
                       ) : item.priceChanged ? (
-                        <p className="mb-2 text-xs font-medium text-amber-600">
+                        <p className="mt-1.5 text-xs font-medium text-[#B07322]">
                           Giá sản phẩm vừa được cập nhật theo giá mới nhất
                         </p>
                       ) : null}
-                      <p className="mb-2 text-sm text-slate-500">{item.description}</p>
+
                       {maxStock !== null && (
-                        <p className="mb-3 text-sm text-slate-500">Tồn kho: {maxStock}</p>
+                        <p className="mt-1 text-xs tabular-nums text-[#8C7A6B]">
+                          Tồn kho còn: {maxStock}
+                        </p>
                       )}
 
-                      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                      {/* Controls Row (Mobile-friendly wrap) */}
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#1C1410]/[0.06] pt-3">
                         <div>
-                          <div className="glass-card flex w-fit items-center rounded-2xl border border-white/40">
+                          <div className="inline-flex items-center rounded-full border border-[#1C1410]/[0.1] bg-white/85 p-0.5">
                             <button
-                              onClick={() => handleUpdateQuantity(item, item.quantity - 1)}
+                              type="button"
+                              onClick={() =>
+                                handleUpdateQuantity(item, item.quantity - 1)
+                              }
                               disabled={Number(item.quantity) <= 1}
-                              className="rounded-l-2xl px-3 py-3 hover:bg-white/35 disabled:cursor-not-allowed disabled:opacity-50"
+                              aria-label="Giảm số lượng"
+                              className="flex h-8 w-8 items-center justify-center rounded-full text-[#1C1410] transition-colors hover:bg-[#FAF7F2] disabled:cursor-not-allowed disabled:opacity-40"
                             >
-                              <Minus className="h-4 w-4" />
+                              <Minus className="h-3.5 w-3.5" />
                             </button>
                             <input
                               type="text"
                               inputMode="numeric"
-                              value={draftQuantities[item.id] ?? String(item.quantity ?? 1)}
-                              onChange={(e) => handleQuantityInputChange(item, e.target.value)}
+                              value={
+                                draftQuantities[item.id] ??
+                                String(item.quantity ?? 1)
+                              }
+                              onChange={(e) =>
+                                handleQuantityInputChange(item, e.target.value)
+                              }
                               onBlur={() => void commitQuantityInput(item)}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") e.currentTarget.blur();
                               }}
-                              className="w-20 border-x border-white/40 bg-transparent px-3 py-3 text-center font-semibold outline-none"
+                              className="w-12 bg-transparent text-center text-sm font-semibold tabular-nums text-[#1C1410] outline-none"
                               aria-label={`Số lượng ${item.name || item.productName}`}
                             />
                             <button
-                              onClick={() => handleUpdateQuantity(item, item.quantity + 1)}
-                              disabled={maxStock !== null && Number(item.quantity) >= maxStock}
-                              className="rounded-r-2xl px-3 py-3 hover:bg-white/35 disabled:cursor-not-allowed disabled:opacity-50"
+                              type="button"
+                              onClick={() =>
+                                handleUpdateQuantity(item, item.quantity + 1)
+                              }
+                              disabled={
+                                maxStock !== null &&
+                                Number(item.quantity) >= maxStock
+                              }
+                              aria-label="Tăng số lượng"
+                              className="flex h-8 w-8 items-center justify-center rounded-full text-[#1C1410] transition-colors hover:bg-[#FAF7F2] disabled:cursor-not-allowed disabled:opacity-40"
                             >
-                              <Plus className="h-4 w-4" />
+                              <Plus className="h-3.5 w-3.5" />
                             </button>
                           </div>
                           {quantityErrors[item.id] && (
-                            <p className="mt-2 text-sm text-red-600">{quantityErrors[item.id]}</p>
+                            <p className="mt-1.5 text-xs text-[#A63A2B]">
+                              {quantityErrors[item.id]}
+                            </p>
                           )}
                         </div>
 
                         <div className="text-right">
-                          <p className="text-xl font-bold text-coffee-700">
+                          <p className="text-base font-bold tabular-nums text-[#8B4A24] sm:text-lg">
                             {formatCurrency(item.unitPrice * item.quantity)}
                           </p>
-                          <p className="text-sm text-slate-500">
-                            {formatCurrency(item.unitPrice)} / sản phẩm
+                          <p className="text-xs tabular-nums text-[#8C7A6B]">
+                            {formatCurrency(item.unitPrice)} / gói
                           </p>
                         </div>
                       </div>
                     </div>
-
-                    <button
-                      onClick={() => handleRemove(item.id)}
-                      className="glass-card h-fit rounded-2xl p-3 text-red-600 hover:bg-red-50/80"
-                    >
-                      <Trash2 className="h-5 w-5" />
-                    </button>
                   </div>
-                </motion.div>
+                </article>
               );
             })}
           </div>
 
-          {/* Tóm tắt đơn hàng */}
-          <div>
-            <div className="glass-panel sticky top-28 rounded-[32px] p-6">
-              <h2 className="mb-6 text-xl font-bold text-slate-900">Tóm tắt đơn hàng</h2>
+          {/* Right: Sticky Summary */}
+          <div className="lg:col-span-4">
+            <div className="glass-panel-strong rounded-3xl p-6 lg:sticky lg:top-28">
+              <h2 className="font-display text-xl font-bold text-[#1C1410]">
+                Tóm tắt đơn hàng
+              </h2>
 
               {selectedIds.size === 0 ? (
-                <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-center text-sm text-amber-700">
-                  Chưa chọn sản phẩm nào để thanh toán
+                <div className="mt-5 rounded-2xl border border-[#C89252]/40 bg-[#F3E5D0]/50 p-4 text-center text-sm text-[#8B4A24]">
+                  Vui lòng chọn ít nhất một sản phẩm để thanh toán.
                 </div>
               ) : (
-                <div className="mb-6 space-y-3">
-                  <div className="flex justify-between text-slate-600">
-                    <span>Sản phẩm đã chọn</span>
-                    <span className="font-medium text-coffee-700">{selectedIds.size} loại</span>
+                <div className="mt-5 space-y-3 text-sm">
+                  <div className="flex justify-between text-[#5C4D43]">
+                    <span>Số loại đã chọn</span>
+                    <span className="font-semibold tabular-nums text-[#1C1410]">
+                      {selectedIds.size} loại
+                    </span>
                   </div>
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between text-[#5C4D43]">
                     <span>Tạm tính ({selectedTotalItems} sản phẩm)</span>
-                    <span>{formatCurrency(selectedTotalPrice)}</span>
+                    <span className="font-medium tabular-nums text-[#1C1410]">
+                      {formatCurrency(selectedTotalPrice)}
+                    </span>
                   </div>
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between text-[#5C4D43]">
                     <span>Phí vận chuyển</span>
-                    <span className="text-emerald-600">Miễn phí</span>
+                    <span className="font-semibold text-[#2F6B48]">
+                      Miễn phí
+                    </span>
                   </div>
-                  <div className="border-t border-white/25 pt-3">
-                    <div className="flex justify-between text-lg font-bold text-slate-900">
-                      <span>Tổng cộng</span>
-                      <span className="text-coffee-700">{formatCurrency(selectedTotalPrice)}</span>
+
+                  <div className="border-t border-[#1C1410]/[0.08] pt-4">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-base font-bold text-[#1C1410]">
+                        Tổng cộng
+                      </span>
+                      <span className="text-2xl font-bold tracking-tight tabular-nums text-[#8B4A24]">
+                        {formatCurrency(selectedTotalPrice)}
+                      </span>
                     </div>
                   </div>
                 </div>
               )}
 
-              <Button
-                variant="primary"
-                className="mb-3 w-full"
-                onClick={handleCheckout}
-                disabled={selectedIds.size === 0}
-              >
-                Tiến hành thanh toán
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
+              <div className="mt-6 space-y-3">
+                <button
+                  type="button"
+                  onClick={handleCheckout}
+                  disabled={selectedIds.size === 0}
+                  className="glass-button inline-flex w-full items-center justify-center gap-2 py-3.5 text-sm font-semibold text-[#FAF7F2] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <span>Tiến hành thanh toán</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
 
-              <Link to="/products">
-                <Button variant="outline" className="w-full">Tiếp tục mua sắm</Button>
-              </Link>
+                <Link
+                  to="/products"
+                  className="inline-flex w-full items-center justify-center rounded-full border border-[#1C1410]/[0.1] bg-white/80 py-3 text-sm font-semibold text-[#1C1410] transition-colors hover:bg-white"
+                >
+                  Tiếp tục mua sắm
+                </Link>
+              </div>
 
-              <div className="glass-card mt-6 rounded-[24px] p-4 text-sm text-slate-600">
-                <p className="mb-1 font-semibold text-coffee-800">Ưu đãi đặc biệt</p>
-                <p>Miễn phí vận chuyển cho đơn hàng trên 500.000đ.</p>
+              <div className="glass-surface mt-6 rounded-2xl p-4 text-xs leading-relaxed text-[#5C4D43]">
+                <p className="font-semibold text-[#8B4A24]">
+                  Ưu đãi vận chuyển
+                </p>
+                <p className="mt-1">
+                  Miễn phí giao hàng toàn quốc cho đơn hàng từ 500.000đ.
+                </p>
               </div>
             </div>
           </div>

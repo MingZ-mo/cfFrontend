@@ -65,7 +65,13 @@ const LoginPage = () => {
 
       const landingPath = getEnterpriseLandingPath(roleId, employeeProfile);
 
-      if (from && !(from.startsWith("/admin") && landingPath === "/employee/dashboard")) {
+      if (
+        from &&
+        !(
+          from.startsWith("/admin") &&
+          landingPath === "/employee/dashboard"
+        )
+      ) {
         navigate(from, { replace: true });
       } else {
         navigate(landingPath, { replace: true });
@@ -76,12 +82,25 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-coffee-50 to-cream-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
-        <div className="text-center mb-8">
-          <Coffee className="w-16 h-16 mx-auto mb-4 text-coffee-600" />
-          <h1 className="text-3xl font-bold text-gray-900">Đăng Nhập</h1>
-          <p className="text-gray-600 mt-2">Chào mừng trở lại!</p>
+    <div className="ambient-bg flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="glass-panel-strong animate-fade-up w-full max-w-md rounded-3xl p-8 sm:p-10">
+        <div className="mb-8 text-center">
+          <Link
+            to="/"
+            className="glass-pill mx-auto mb-5 inline-flex items-center gap-2 px-4 py-2 text-[#8B4A24] transition-colors hover:bg-white"
+          >
+            <Coffee className="h-4 w-4" />
+            <span className="font-display text-sm font-bold text-[#1C1410]">
+              CoffeeBot
+            </span>
+          </Link>
+
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#1C1410]">
+            Đăng nhập
+          </h1>
+          <p className="mt-2 text-sm text-[#5C4D43]">
+            Chào mừng bạn quay lại với CoffeeBot
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -103,30 +122,30 @@ const LoginPage = () => {
             required
           />
 
+          <div className="text-right">
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-[#8B4A24] hover:underline"
+            >
+              Quên mật khẩu?
+            </Link>
+          </div>
+
           <Button
             type="submit"
             variant="primary"
-            className="w-full"
+            className="w-full py-3 text-sm font-semibold"
             isLoading={isLoading}
           >
-            Đăng Nhập
+            Đăng nhập
           </Button>
         </form>
 
-        <p className="text-right mt-3">
-          <Link
-            to="/forgot-password"
-            className="text-sm text-coffee-600 hover:underline"
-          >
-            Quên mật khẩu?
-          </Link>
-        </p>
-
-        <p className="text-center mt-4 text-gray-600">
+        <p className="mt-6 text-center text-sm text-[#5C4D43]">
           Chưa có tài khoản?{" "}
           <Link
             to="/register"
-            className="text-coffee-600 hover:underline font-medium"
+            className="font-semibold text-[#8B4A24] hover:underline"
           >
             Đăng ký ngay
           </Link>

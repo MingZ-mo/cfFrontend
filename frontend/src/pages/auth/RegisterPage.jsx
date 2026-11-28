@@ -356,14 +356,30 @@ const RegisterPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-coffee-50 to-cream-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-6xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl shadow-xl p-8">
-            <div className="text-center mb-8">
-              <Coffee className="w-16 h-16 mx-auto mb-4 text-coffee-600" />
-              <h1 className="text-3xl font-bold text-gray-900">Đăng Ký</h1>
-              <p className="text-gray-600 mt-2">Tạo tài khoản mới</p>
+    <div className="ambient-bg flex min-h-screen items-center justify-center px-4 py-10 sm:px-6">
+      <div className="w-full max-w-6xl space-y-6">
+        <div className="text-center">
+          <Link
+            to="/"
+            className="glass-pill inline-flex items-center gap-2 px-4 py-2 text-[#8B4A24] transition-colors hover:bg-white"
+          >
+            <Coffee className="h-4 w-4" />
+            <span className="font-display text-sm font-bold text-[#1C1410]">
+              CoffeeBot
+            </span>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {/* Account Card */}
+          <div className="glass-panel-strong rounded-3xl p-6 sm:p-8">
+            <div className="mb-7 text-center">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-[#1C1410]">
+                Đăng ký
+              </h1>
+              <p className="mt-2 text-sm text-[#5C4D43]">
+                Tạo tài khoản mới để mua sắm nhanh hơn
+              </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -377,7 +393,7 @@ const RegisterPage = () => {
                   required
                 />
                 {errors.name && (
-                  <p className="mt-1 text-sm text-red-600" role="alert">
+                  <p className="mt-1 text-xs text-[#A63A2B]" role="alert">
                     {errors.name}
                   </p>
                 )}
@@ -393,7 +409,7 @@ const RegisterPage = () => {
                   required
                 />
                 {errors.email && (
-                  <p className="mt-1 text-sm text-red-600" role="alert">
+                  <p className="mt-1 text-xs text-[#A63A2B]" role="alert">
                     {errors.email}
                   </p>
                 )}
@@ -420,35 +436,40 @@ const RegisterPage = () => {
               <Button
                 type="submit"
                 variant="primary"
-                className="w-full"
+                className="w-full py-3 text-sm font-semibold"
                 isLoading={isLoading || authLoading}
                 disabled={isLoading || authLoading}
               >
-                Đăng Ký
+                Đăng ký tài khoản
               </Button>
             </form>
 
-            <p className="text-center mt-6 text-gray-600">
+            <p className="mt-6 text-center text-sm text-[#5C4D43]">
               Đã có tài khoản?{" "}
               <Link
                 to="/login"
-                className="text-coffee-600 hover:underline font-medium"
+                className="font-semibold text-[#8B4A24] hover:underline"
               >
                 Đăng nhập
               </Link>
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-xl p-8">
-            <div className="text-center mb-8">
-              <div className="w-16 h-16 mx-auto mb-4 bg-coffee-100 rounded-full flex items-center justify-center">
-                <MapPin className="w-8 h-8 text-coffee-600" />
+          {/* Default Address Card */}
+          <div className="glass-card rounded-3xl p-6 sm:p-8">
+            <div className="mb-7 text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#8B4A24]/[0.1] text-[#8B4A24]">
+                <MapPin className="h-5 w-5" />
               </div>
-              <h1 className="text-3xl font-bold text-gray-900">Địa Chỉ</h1>
-              <p className="text-gray-600 mt-2">Thêm địa chỉ mặc định</p>
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[#1C1410]">
+                Địa chỉ giao hàng
+              </h2>
+              <p className="mt-1.5 text-sm text-[#5C4D43]">
+                Lưu làm địa chỉ mặc định khi đặt hàng
+              </p>
             </div>
 
-            <form className="space-y-4">
+            <div className="space-y-4">
               <div>
                 <Input
                   label="Tên người nhận"
@@ -460,7 +481,7 @@ const RegisterPage = () => {
                   required
                 />
                 {errors.receiverName && (
-                  <p className="mt-1 text-sm text-red-600" role="alert">
+                  <p className="mt-1 text-xs text-[#A63A2B]" role="alert">
                     {errors.receiverName}
                   </p>
                 )}
@@ -473,10 +494,11 @@ const RegisterPage = () => {
                   name="phoneNumber"
                   value={addressData.phoneNumber}
                   onChange={handleAddressChange}
+                  className="tabular-nums"
                   required
                 />
                 {errors.phone && (
-                  <p className="mt-1 text-sm text-red-600" role="alert">
+                  <p className="mt-1 text-xs text-[#A63A2B]" role="alert">
                     {errors.phone}
                   </p>
                 )}
@@ -493,21 +515,21 @@ const RegisterPage = () => {
               />
 
               {locationNotice && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <div className="rounded-2xl border border-[#C89252]/40 bg-[#F3E5D0]/70 px-3.5 py-2.5 text-xs text-[#6E3818]">
                   {locationNotice}
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Tỉnh / Thành phố <span className="text-red-500">*</span>
+                  <label className="mb-1.5 block text-xs font-medium text-[#1C1410]">
+                    Tỉnh / Thành <span className="text-[#A63A2B]">*</span>
                   </label>
                   <select
                     value={selectedProvince?.code || ""}
                     onChange={handleProvinceChange}
                     required
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500 text-sm"
+                    className="glass-select w-full px-3 text-xs sm:text-sm"
                   >
                     <option value="">Chọn tỉnh</option>
                     {provinces.map((province) => (
@@ -519,8 +541,8 @@ const RegisterPage = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Quận / Huyện <span className="text-red-500">*</span>
+                  <label className="mb-1.5 block text-xs font-medium text-[#1C1410]">
+                    Quận / Huyện <span className="text-[#A63A2B]">*</span>
                   </label>
                   {isManualDistrict ? (
                     <input
@@ -530,7 +552,7 @@ const RegisterPage = () => {
                       disabled={!selectedProvince}
                       required
                       placeholder="Nhập quận/huyện"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500 disabled:bg-gray-100 disabled:cursor-not-allowed text-sm"
+                      className="glass-input w-full px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                     />
                   ) : (
                     <select
@@ -538,7 +560,7 @@ const RegisterPage = () => {
                       onChange={handleDistrictChange}
                       disabled={!selectedProvince}
                       required
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500 disabled:bg-gray-100 disabled:cursor-not-allowed text-sm"
+                      className="glass-select w-full px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                     >
                       <option value="">Chọn quận</option>
                       {districts.map((district) => (
@@ -551,8 +573,8 @@ const RegisterPage = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Phường / Xã <span className="text-red-500">*</span>
+                  <label className="mb-1.5 block text-xs font-medium text-[#1C1410]">
+                    Phường / Xã <span className="text-[#A63A2B]">*</span>
                   </label>
                   {isManualWard ? (
                     <input
@@ -562,7 +584,7 @@ const RegisterPage = () => {
                       disabled={!selectedProvince}
                       required
                       placeholder="Nhập phường/xã"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500 disabled:bg-gray-100 disabled:cursor-not-allowed text-sm"
+                      className="glass-input w-full px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                     />
                   ) : (
                     <select
@@ -570,7 +592,7 @@ const RegisterPage = () => {
                       onChange={handleWardChange}
                       disabled={!selectedDistrict}
                       required
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500 disabled:bg-gray-100 disabled:cursor-not-allowed text-sm"
+                      className="glass-select w-full px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                     >
                       <option value="">Chọn phường</option>
                       {wards.map((ward) => (
@@ -584,40 +606,52 @@ const RegisterPage = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Loại địa chỉ <span className="text-red-500">*</span>
+                <label className="mb-2 block text-xs font-medium text-[#1C1410]">
+                  Loại địa chỉ <span className="text-[#A63A2B]">*</span>
                 </label>
                 <div className="flex gap-3">
-                  <label className="flex items-center gap-2 flex-1">
+                  <label
+                    className={`flex flex-1 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-all ${
+                      addressData.addressType === "home"
+                        ? "border-[#8B4A24] bg-[#8B4A24]/[0.07] text-[#1C1410]"
+                        : "border-[#1C1410]/[0.1] bg-white/80 text-[#5C4D43]"
+                    }`}
+                  >
                     <input
                       type="radio"
                       name="addressType"
                       value="home"
                       checked={addressData.addressType === "home"}
                       onChange={handleAddressChange}
-                      className="h-4 w-4 text-coffee-600"
+                      className="h-4 w-4 accent-[#8B4A24]"
                     />
-                    <span className="text-sm text-gray-700">Nhà riêng</span>
+                    <span>Nhà riêng</span>
                   </label>
-                  <label className="flex items-center gap-2 flex-1">
+                  <label
+                    className={`flex flex-1 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-all ${
+                      addressData.addressType === "office"
+                        ? "border-[#8B4A24] bg-[#8B4A24]/[0.07] text-[#1C1410]"
+                        : "border-[#1C1410]/[0.1] bg-white/80 text-[#5C4D43]"
+                    }`}
+                  >
                     <input
                       type="radio"
                       name="addressType"
                       value="office"
                       checked={addressData.addressType === "office"}
                       onChange={handleAddressChange}
-                      className="h-4 w-4 text-coffee-600"
+                      className="h-4 w-4 accent-[#8B4A24]"
                     />
-                    <span className="text-sm text-gray-700">Văn phòng</span>
+                    <span>Văn phòng</span>
                   </label>
                 </div>
               </div>
 
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-700">
-                Địa chỉ này sẽ được đặt làm địa chỉ mặc định cho các đơn hàng
-                tiếp theo!
+              <div className="glass-surface rounded-2xl p-3.5 text-xs leading-relaxed text-[#5C4D43]">
+                Địa chỉ này sẽ được lưu làm địa chỉ giao hàng mặc định cho các
+                đơn hàng tiếp theo.
               </div>
-            </form>
+            </div>
           </div>
         </div>
       </div>

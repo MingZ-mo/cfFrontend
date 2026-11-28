@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Store, ChevronRight, Truck, PackageOpen, ShieldCheck } from "lucide-react";
+import {
+  Store,
+  ChevronRight,
+  Truck,
+  PackageOpen,
+  ShieldCheck,
+  ArrowLeft,
+} from "lucide-react";
 import { orderAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
@@ -51,6 +58,20 @@ const getStatusLabelText = (logicalStatus) => {
       return "CHỜ THANH TOÁN";
     default:
       return logicalStatus;
+  }
+};
+
+const getStatusBadgeClasses = (logicalStatus) => {
+  switch (logicalStatus) {
+    case "COMPLETED":
+    case "PAID":
+      return "bg-[#2F6B48]/10 text-[#2F6B48]";
+    case "CANCELLED":
+      return "bg-[#A63A2B]/10 text-[#A63A2B]";
+    case "SHIPPING":
+      return "bg-[#8B4A24]/10 text-[#8B4A24]";
+    default:
+      return "bg-[#C89252]/18 text-[#8B4A24]";
   }
 };
 
@@ -114,7 +135,11 @@ const OrderHistoryPage = () => {
 
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
-      const logicalStatus = getLogicalStatus(order.status, order.id, vnpayPaidIds);
+      const logicalStatus = getLogicalStatus(
+        order.status,
+        order.id,
+        vnpayPaidIds,
+      );
       if (activeTab === "ALL") return true;
       return logicalStatus === activeTab;
     });
@@ -122,167 +147,187 @@ const OrderHistoryPage = () => {
 
   if (isLoading) {
     return (
-      <div className="py-6 sm:py-8 lg:py-12">
-        <div className="container mx-auto px-4 lg:max-w-5xl">
-          <div className="space-y-6">
-            {[...Array(3)].map((_, index) => (
-              <SkeletonLoader key={index} className="h-48 rounded-3xl" />
-            ))}
-          </div>
+      <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-5xl space-y-6">
+          {[...Array(3)].map((_, index) => (
+            <SkeletonLoader key={index} className="h-48 rounded-3xl" />
+          ))}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="py-4 sm:py-8 lg:py-12">
-      <div className="container mx-auto px-2 sm:px-4 lg:max-w-5xl">
-        <div className="mb-6 hidden items-center justify-between sm:flex">
-          <h1 className="bg-gradient-to-r from-coffee-600 to-amber-700 bg-clip-text text-3xl font-bold text-transparent">
-            Đơn hàng của tôi
-          </h1>
+    <div className="min-h-screen pb-16 pt-2 md:pb-24 md:pt-4">
+      <div className="mx-auto max-w-5xl space-y-6 px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="flex flex-col gap-3 border-b border-[#1C1410]/[0.08] pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8B4A24]">
+              Theo dõi giao nhận
+            </span>
+            <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#1C1410] sm:text-4xl">
+              Đơn hàng của tôi
+            </h1>
+          </div>
           <Link
             to="/profile"
-            className="text-sm font-medium text-coffee-600 transition-colors hover:text-coffee-800"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#8B4A24] transition-colors hover:text-[#6E3818]"
           >
-            ← Trở lại hồ sơ
+            <ArrowLeft className="h-4 w-4" />
+            <span>Trở lại hồ sơ</span>
           </Link>
         </div>
 
-        <div className="sticky top-[70px] z-10 mb-6 flex w-full gap-2 overflow-x-auto rounded-2xl border border-white/40 bg-white/40 p-2 shadow-[0_8px_32px_rgba(64,33,12,0.05)] backdrop-blur-xl sm:top-4 hide-scrollbar">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`min-w-[120px] flex-1 whitespace-nowrap rounded-xl py-3 text-center text-sm font-semibold transition-all duration-300 md:text-base ${activeTab === tab.id
-                ? "scale-[1.02] bg-coffee-600 text-white shadow-md shadow-coffee-600/20"
-                : "text-gray-700 hover:bg-white/60 hover:text-coffee-700"
+        {/* Filter Tabs */}
+        <div className="glass-card sticky top-20 z-20 flex w-full gap-1.5 overflow-x-auto rounded-2xl p-1.5 md:top-24">
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-w-[110px] flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-center text-xs font-semibold transition-all duration-300 sm:text-sm ${
+                  isActive
+                    ? "bg-[#8B4A24] text-[#FAF7F2] shadow-[0_6px_16px_rgba(139,74,36,0.22)]"
+                    : "text-[#5C4D43] hover:bg-white/70 hover:text-[#1C1410]"
                 }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
+        {/* Orders List / Empty State */}
         {filteredOrders.length === 0 ? (
-          <div className="flex min-h-[400px] flex-col items-center justify-center rounded-[32px] border border-white/50 bg-white/40 p-16 text-center shadow-[0_14px_40px_rgba(64,33,12,0.05)] backdrop-blur-xl">
-            <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-3xl border border-white bg-white/60 shadow-inner">
-              <PackageOpen className="mx-auto block h-12 w-12 text-coffee-300" />
+          <div className="glass-card rounded-3xl px-6 py-16 text-center">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#8B4A24]/[0.08] text-[#8B4A24]">
+              <PackageOpen className="h-9 w-9" />
             </div>
-            <h2 className="mb-2 text-xl font-semibold text-gray-700">Chưa có đơn hàng</h2>
-            <p className="mb-8 max-w-sm text-gray-500">
-              Hiện tại bạn chưa có đơn hàng nào trong phân loại này, hãy mua sắm thêm nhé.
+            <h2 className="mt-5 font-display text-2xl font-bold text-[#1C1410]">
+              Chưa có đơn hàng
+            </h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#5C4D43]">
+              Hiện tại bạn chưa có đơn hàng nào trong trạng thái này.
             </p>
             <button
+              type="button"
               onClick={() => navigate("/products")}
-              className="rounded-xl bg-coffee-600 px-8 py-3 font-medium text-white shadow-lg shadow-coffee-600/30 transition-all hover:-translate-y-0.5 hover:bg-coffee-700"
+              className="glass-button mt-6 px-7 py-3 text-sm font-semibold text-[#FAF7F2]"
             >
-              Khám phá menu
+              Khám phá sản phẩm
             </button>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {filteredOrders.map((order) => {
-              const logicalStatus = getLogicalStatus(order.status, order.id, vnpayPaidIds);
-              const items = order.items || [];
+              const logicalStatus = getLogicalStatus(
+                order.status,
+                order.id,
+                vnpayPaidIds,
+              );
+              const orderItems = order.items || [];
               const isVnpayConfirmed = vnpayPaidIds.includes(Number(order.id));
 
               return (
-                <div
+                <article
                   key={order.id}
-                  className="overflow-hidden rounded-2xl border border-white/50 bg-white/40 shadow-[0_8px_32px_rgba(64,33,12,0.04)] transition-all duration-300 hover:shadow-[0_12px_40px_rgba(64,33,12,0.08)] sm:rounded-[32px] backdrop-blur-xl"
+                  className="glass-card overflow-hidden rounded-3xl"
                 >
-                  <div className="flex items-center justify-between border-b border-white/50 bg-white/30 px-4 py-4 backdrop-blur-md sm:px-8">
-                    <div className="flex items-center gap-3">
-                      <div className="hidden rounded-lg bg-coffee-100 p-2 text-coffee-600 sm:block">
-                        <Store className="h-4 w-4 sm:h-5 sm:w-5" />
+                  {/* Top Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1C1410]/[0.06] bg-white/40 px-4 py-4 sm:px-6">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="hidden h-8 w-8 items-center justify-center rounded-xl bg-[#8B4A24]/[0.1] text-[#8B4A24] sm:flex">
+                        <Store className="h-4 w-4" />
                       </div>
-                      <span className="text-sm font-bold tracking-tight text-gray-800 sm:text-lg">
-                        CoffeeBot
+                      <span className="font-display text-base font-bold text-[#1C1410] sm:text-lg">
+                        Đơn #{order.id}
                       </span>
                       <Link
                         to="/products"
-                        className="ml-1 flex items-center gap-0.5 rounded-lg border border-coffee-200 bg-coffee-600/10 px-2 py-1 text-[10px] font-medium text-coffee-700 transition-colors hover:bg-coffee-600 hover:text-white sm:ml-2 sm:text-xs"
+                        className="inline-flex items-center gap-0.5 rounded-full border border-[#1C1410]/[0.1] bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-[#5C4D43] transition-colors hover:text-[#8B4A24]"
                       >
-                        Xem Menu <ChevronRight className="h-3 w-3" />
+                        <span>Xem cửa hàng</span>
+                        <ChevronRight className="h-3 w-3" />
                       </Link>
                       {isVnpayConfirmed && (
-                        <span className="ml-1 flex h-[26px] items-center rounded-lg border border-blue-200/50 bg-blue-50/80 px-2 text-[10px] font-medium text-blue-600 shadow-sm backdrop-blur-sm sm:text-xs">
+                        <span className="rounded-full bg-[#8B4A24]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#8B4A24]">
                           VNPay
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs font-bold text-coffee-600 sm:text-sm">
-                      {(logicalStatus === "COMPLETED" || logicalStatus === "SHIPPING" || logicalStatus === "PAID") && (
-                        <>
-                          <Truck className="mr-0.5 hidden h-4 w-4 text-emerald-600 sm:inline" />
-                          <span className="mr-1 hidden border-r border-coffee-200/50 pr-3 text-emerald-600 sm:inline">
-                            {logicalStatus === "COMPLETED"
-                              ? "Giao thành công"
-                              : logicalStatus === "PAID"
-                                ? "Đã thanh toán"
-                                : "Đơn nhận nhanh"}
-                          </span>
-                        </>
+                    <div className="flex items-center gap-2">
+                      {(logicalStatus === "COMPLETED" ||
+                        logicalStatus === "SHIPPING" ||
+                        logicalStatus === "PAID") && (
+                        <span className="hidden items-center gap-1 text-xs font-medium text-[#2F6B48] sm:inline-flex">
+                          <Truck className="h-3.5 w-3.5" />
+                          {logicalStatus === "COMPLETED"
+                            ? "Giao thành công"
+                            : logicalStatus === "PAID"
+                              ? "Đã thanh toán"
+                              : "Đang vận chuyển"}
+                        </span>
                       )}
-                      <span className="uppercase tracking-wider">
+
+                      <span
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${getStatusBadgeClasses(
+                          logicalStatus,
+                        )}`}
+                      >
                         {getStatusLabelText(logicalStatus)}
                       </span>
                     </div>
                   </div>
 
-                  <div className="bg-white/20">
-                    <Link to={`/orders/${order.id}`} className="block">
-                      {items.map((item, index) => (
-                        <div
-                          key={index}
-                          className="flex border-b border-white/40 px-4 py-4 transition-colors hover:bg-white/40 sm:px-8"
-                        >
-                          <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl border-2 border-white/60 bg-white/50 shadow-sm sm:h-24 sm:w-24">
-                            <img
-                              src={resolveProductImageSrc(item.imageUrl || item.image_url)}
-                              alt={item.productName || item.product?.name}
-                              onError={handleProductImageError}
-                              className="h-full w-full object-cover mix-blend-multiply"
-                            />
-                          </div>
-                          <div className="ml-4 flex flex-1 flex-col justify-center">
-                            <div>
-                              <div className="line-clamp-2 text-sm font-semibold leading-snug text-gray-900 sm:text-lg">
-                                {item.productName || item.product?.name || "Sản phẩm"}
-                              </div>
-                              {/* <div className="mt-1 text-xs font-medium text-gray-500 opacity-90 sm:mt-1.5 sm:text-sm">
-                                Ly Tiêu Chuẩn N/A
-                              </div> */}
-                            </div>
-                          </div>
-                          <div className="ml-4 flex flex-col items-end justify-center">
-                            <div className="mb-2 rounded-full border border-coffee-100 bg-coffee-50 px-2 py-0.5 text-xs font-medium text-coffee-800">
-                              SL: x{item.quantity}
-                            </div>
-                            <div className="text-sm font-bold text-coffee-600 sm:text-xl">
-                              {formatCurrency(Number(item.price || item.unitPrice || 0))}
-                            </div>
-                          </div>
+                  {/* Items */}
+                  <Link to={`/orders/${order.id}`} className="block">
+                    {orderItems.map((item, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-4 border-b border-[#1C1410]/[0.05] px-4 py-4 transition-colors hover:bg-white/50 last:border-b-0 sm:px-6"
+                      >
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-[#F2EAE0] sm:h-20 sm:w-20">
+                          <img
+                            src={resolveProductImageSrc(
+                              item.imageUrl || item.image_url,
+                            )}
+                            alt={item.productName || item.product?.name}
+                            onError={handleProductImageError}
+                            className="h-full w-full object-cover"
+                          />
                         </div>
-                      ))}
-                    </Link>
-                  </div>
 
-                  <div className="border-t border-white/60 bg-white/40 px-5 py-5 shadow-inner-top backdrop-blur-xl sm:px-8 sm:py-6">
-                    <div className="mb-5 flex items-center justify-end sm:mb-6">
-                      <span className="mr-3 flex items-center gap-1.5 text-sm font-medium text-gray-600 sm:text-base">
-                        <ShieldCheck className="h-5 w-5 text-coffee-600" />
-                        Thành tiền:
-                      </span>
-                      <span className="text-2xl font-black text-coffee-700 drop-shadow-sm sm:text-3xl">
-                        {formatCurrency(order.totalAmount || 0)}
-                      </span>
-                    </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 font-display text-sm font-semibold text-[#1C1410] sm:text-base">
+                            {item.productName ||
+                              item.product?.name ||
+                              "Sản phẩm"}
+                          </p>
+                          <p className="mt-1 text-xs tabular-nums text-[#8C7A6B]">
+                            Số lượng: ×{item.quantity}
+                          </p>
+                        </div>
 
-                    <div className="mt-2 flex items-center justify-between gap-2 sm:justify-end sm:gap-4">
-                      <div className="hidden rounded-xl border border-white/60 bg-white/50 px-4 py-2 text-xs font-medium text-gray-500 sm:block sm:text-sm">
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-bold tabular-nums text-[#8B4A24] sm:text-base">
+                            {formatCurrency(
+                              Number(item.price || item.unitPrice || 0),
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </Link>
+
+                  {/* Footer */}
+                  <div className="flex flex-col gap-4 border-t border-[#1C1410]/[0.06] bg-white/45 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <div className="flex items-center gap-2 text-xs text-[#5C4D43]">
+                      <ShieldCheck className="h-4 w-4 text-[#8B4A24]" />
+                      <span>
                         {logicalStatus === "COMPLETED"
                           ? "Giao hàng thành công"
                           : logicalStatus === "PAID"
@@ -290,38 +335,53 @@ const OrderHistoryPage = () => {
                             : logicalStatus === "SHIPPING"
                               ? "Đơn hàng đang được vận chuyển"
                               : logicalStatus === "CANCELLED"
-                                ? "Đơn đã bị hủy do thay đổi hoặc lỗi mạng"
-                                : logicalStatus === "PENDING"
-                                  ? "Đang xử lý đơn hàng"
-                                  : "Vui lòng thanh toán hoặc chờ bộ phận xử lý"}
+                                ? "Đơn đã bị hủy"
+                                : "Đang xử lý đơn hàng"}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-4 sm:justify-end">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-xs font-medium text-[#5C4D43]">
+                          Thành tiền:
+                        </span>
+                        <span className="text-lg font-bold tabular-nums text-[#8B4A24] sm:text-xl">
+                          {formatCurrency(order.totalAmount || 0)}
+                        </span>
                       </div>
-                      <div className="flex flex-wrap gap-2 sm:gap-3">
+
+                      <div className="flex items-center gap-2">
                         {logicalStatus === "PENDING" && (
                           <button
+                            type="button"
                             onClick={() => navigate(`/orders/${order.id}`)}
-                            className="rounded-xl border border-transparent bg-gradient-to-r from-coffee-600 to-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-coffee-600/30 sm:px-6 sm:py-3"
+                            className="glass-button px-4 py-2 text-xs font-semibold text-[#FAF7F2] sm:text-sm"
                           >
                             Thanh toán / Hủy
                           </button>
                         )}
-                        {(logicalStatus === "COMPLETED" || logicalStatus === "CANCELLED" || logicalStatus === "PAID") && (
+                        {(logicalStatus === "COMPLETED" ||
+                          logicalStatus === "CANCELLED" ||
+                          logicalStatus === "PAID") && (
                           <button
+                            type="button"
                             onClick={() => navigate("/products")}
-                            className="rounded-xl border border-transparent bg-gradient-to-r from-coffee-600 to-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-coffee-600/30 sm:px-6 sm:py-3"
+                            className="glass-button px-4 py-2 text-xs font-semibold text-[#FAF7F2] sm:text-sm"
                           >
                             Mua lại
                           </button>
                         )}
                         <button
+                          type="button"
                           onClick={() => navigate(`/orders/${order.id}`)}
-                          className="rounded-xl border border-white bg-white/60 px-4 py-2.5 text-sm font-semibold text-gray-800 shadow-sm transition-all hover:bg-white hover:shadow-md sm:px-6 sm:py-3 backdrop-blur-sm"
+                          className="rounded-full border border-[#1C1410]/[0.12] bg-white/85 px-4 py-2 text-xs font-semibold text-[#1C1410] transition-colors hover:bg-white sm:text-sm"
                         >
                           Xem chi tiết
                         </button>
                       </div>
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>

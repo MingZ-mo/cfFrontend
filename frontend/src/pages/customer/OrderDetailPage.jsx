@@ -8,6 +8,7 @@ import {
   Truck,
   User,
   CreditCard,
+  ArrowLeft,
 } from "lucide-react";
 import { orderAPI, paymentAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
@@ -33,12 +34,15 @@ const getDisplayConfig = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => 
   const normalizedOrderStatus = String(orderStatus || "").toUpperCase();
   const normalizedPaymentStatus = String(paymentStatus || "").toUpperCase();
 
-  if (normalizedOrderStatus === "CANCELLED" || normalizedPaymentStatus === "FAILED") {
+  if (
+    normalizedOrderStatus === "CANCELLED" ||
+    normalizedPaymentStatus === "FAILED"
+  ) {
     return {
       label: "Đã hủy đơn",
       icon: XCircle,
-      color: "text-red-600",
-      bg: "bg-red-50",
+      color: "text-[#A63A2B]",
+      bg: "bg-[#A63A2B]/10",
     };
   }
 
@@ -46,8 +50,8 @@ const getDisplayConfig = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => 
     return {
       label: "Hoàn thành",
       icon: CheckCircle,
-      color: "text-green-600",
-      bg: "bg-green-50",
+      color: "text-[#2F6B48]",
+      bg: "bg-[#2F6B48]/10",
     };
   }
 
@@ -55,29 +59,30 @@ const getDisplayConfig = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => 
     return {
       label: "Đang giao hàng",
       icon: Truck,
-      color: "text-blue-600",
-      bg: "bg-blue-50",
+      color: "text-[#8B4A24]",
+      bg: "bg-[#8B4A24]/10",
     };
   }
 
   if (
     normalizedOrderStatus === "PAID" ||
     normalizedPaymentStatus === "SUCCESS" ||
-    (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(Number(orderId)))
+    (normalizedOrderStatus === "PENDING" &&
+      vnpayPaidIds.includes(Number(orderId)))
   ) {
     return {
       label: "Thanh toán thành công",
       icon: CheckCircle,
-      color: "text-green-600",
-      bg: "bg-green-50",
+      color: "text-[#2F6B48]",
+      bg: "bg-[#2F6B48]/10",
     };
   }
 
   return {
     label: "Chờ thanh toán",
     icon: Clock,
-    color: "text-yellow-600",
-    bg: "bg-yellow-50",
+    color: "text-[#8B4A24]",
+    bg: "bg-[#C89252]/18",
   };
 };
 
@@ -93,7 +98,8 @@ const getTimeline = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => {
     (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(orderIdNum));
 
   const isCancelled =
-    normalizedPaymentStatus === "FAILED" || normalizedOrderStatus === "CANCELLED";
+    normalizedPaymentStatus === "FAILED" ||
+    normalizedOrderStatus === "CANCELLED";
 
   if (isCancelled) {
     return [
@@ -142,7 +148,11 @@ const OrderDetailPage = () => {
       const response = await paymentAPI.getOrderPayment(orderId);
       const paymentData = response?.data ?? response;
 
-      if (paymentData && typeof paymentData === "object" && "status" in paymentData) {
+      if (
+        paymentData &&
+        typeof paymentData === "object" &&
+        "status" in paymentData
+      ) {
         setPayment(paymentData);
       } else {
         setPayment(null);
@@ -204,7 +214,9 @@ const OrderDetailPage = () => {
       toast.success("Cảm ơn bạn đã xác nhận nhận hàng!");
       await refreshOrder();
     } catch (error) {
-      toast.error(error?.message || error?.error || "Không thể xác nhận nhận hàng");
+      toast.error(
+        error?.message || error?.error || "Không thể xác nhận nhận hàng",
+      );
     } finally {
       setIsConfirming(false);
     }
@@ -222,8 +234,8 @@ const OrderDetailPage = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 py-8">
-        <div className="container mx-auto px-4">
+      <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl">
           <SkeletonLoader className="h-96" />
         </div>
       </div>
@@ -234,9 +246,19 @@ const OrderDetailPage = () => {
 
   const orderId = order.id ?? parseInt(id, 10);
   const paymentStatus = payment?.status ?? null;
-  const displayConfig = getDisplayConfig(orderId, order.status, paymentStatus, vnpayPaidIds);
+  const displayConfig = getDisplayConfig(
+    orderId,
+    order.status,
+    paymentStatus,
+    vnpayPaidIds,
+  );
   const DisplayIcon = displayConfig.icon;
-  const timeline = getTimeline(orderId, order.status, paymentStatus, vnpayPaidIds);
+  const timeline = getTimeline(
+    orderId,
+    order.status,
+    paymentStatus,
+    vnpayPaidIds,
+  );
 
   const normalizedOrderStatus = String(order.status || "").toUpperCase();
   const normalizedPaymentStatus = String(paymentStatus || "").toUpperCase();
@@ -248,7 +270,8 @@ const OrderDetailPage = () => {
     (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(orderId));
 
   const isCancelled =
-    normalizedPaymentStatus === "FAILED" || normalizedOrderStatus === "CANCELLED";
+    normalizedPaymentStatus === "FAILED" ||
+    normalizedOrderStatus === "CANCELLED";
   const isShipping = normalizedOrderStatus === "SHIPPING";
   const isPending = normalizedOrderStatus === "PENDING" && !isSuccess;
 
@@ -258,80 +281,105 @@ const OrderDetailPage = () => {
     vnpayPaidIds.includes(orderId);
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="container mx-auto px-4">
-        <div className="mb-8 flex items-center justify-between">
+    <div className="min-h-screen pb-16 pt-2 md:pb-24 md:pt-4">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="flex flex-col gap-4 border-b border-[#1C1410]/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <Link
               to="/profile/orders"
-              className="mb-2 inline-block font-medium text-coffee-600 hover:text-coffee-700"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#8B4A24] transition-colors hover:text-[#6E3818]"
             >
-              ← Quay lại danh sách
+              <ArrowLeft className="h-4 w-4" />
+              <span>Quay lại danh sách</span>
             </Link>
-            <h1 className="text-3xl font-bold text-gray-900">Chi tiết đơn hàng #{orderId}</h1>
-            <p className="mt-2 text-sm text-gray-500">
+            <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#1C1410] sm:text-4xl">
+              Đơn hàng{" "}
+              <span className="tabular-nums text-[#8B4A24]">#{orderId}</span>
+            </h1>
+            <p className="mt-1.5 text-xs font-medium tabular-nums text-[#8C7A6B] sm:text-sm">
               {formatDate(order.orderDate || order.createdAt || new Date())}
             </p>
           </div>
-          <div className={`flex items-center gap-2 rounded-full px-6 py-3 ${displayConfig.bg}`}>
-            <DisplayIcon className={`h-6 w-6 ${displayConfig.color}`} />
-            <span className={`text-lg font-semibold ${displayConfig.color}`}>
+
+          <div
+            className={`inline-flex items-center gap-2 self-start rounded-full px-5 py-2.5 sm:self-auto ${displayConfig.bg}`}
+          >
+            <DisplayIcon className={`h-5 w-5 ${displayConfig.color}`} />
+            <span className={`text-sm font-semibold ${displayConfig.color}`}>
               {displayConfig.label}
             </span>
           </div>
         </div>
 
-        <div className="mb-6 rounded-lg bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-xl font-bold text-gray-900">Tiến trình đơn hàng</h2>
+        {/* Order Timeline */}
+        <div className="glass-card rounded-3xl p-5 sm:p-6">
+          <h2 className="mb-4 font-display text-lg font-bold text-[#1C1410]">
+            Tiến trình đơn hàng
+          </h2>
           <div
-            className={`grid gap-3 ${timeline.length === 2 ? "md:grid-cols-2" : "md:grid-cols-4"
-              }`}
+            className={`grid gap-3 ${
+              timeline.length === 2 ? "md:grid-cols-2" : "sm:grid-cols-2 md:grid-cols-4"
+            }`}
           >
-            {timeline.map((step) => (
+            {timeline.map((step, index) => (
               <div
                 key={step.key}
-                className={`rounded-lg border p-4 ${step.completed
-                  ? "border-coffee-300 bg-coffee-50"
-                  : "border-gray-200 bg-gray-50"
-                  }`}
+                className={`rounded-2xl border p-4 transition-colors ${
+                  step.completed
+                    ? "border-[#8B4A24]/30 bg-[#8B4A24]/[0.08]"
+                    : "border-[#1C1410]/[0.07] bg-white/55 opacity-70"
+                }`}
               >
-                <p className="text-sm font-semibold text-gray-900">{step.label}</p>
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] tabular-nums text-[#8C7A6B]">
+                  0{index + 1}
+                </span>
+                <p className="mt-1 text-sm font-semibold text-[#1C1410]">
+                  {step.label}
+                </p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
-            <div className="rounded-lg bg-white p-6 shadow-sm">
-              <h2 className="mb-6 text-xl font-bold text-gray-900">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left: Items */}
+          <div className="lg:col-span-8">
+            <div className="glass-card rounded-3xl p-5 sm:p-6">
+              <h2 className="mb-5 font-display text-xl font-bold text-[#1C1410]">
                 Sản phẩm ({order.items?.length || 0})
               </h2>
-              <div className="space-y-4">
+              <div className="divide-y divide-[#1C1410]/[0.06]">
                 {(order.items || []).map((item, index) => (
                   <div
                     key={index}
-                    className="flex gap-4 border-b border-gray-200 pb-4 last:border-0"
+                    className="flex items-center gap-4 py-4 first:pt-0 last:pb-0"
                   >
                     <img
-                      src={resolveProductImageSrc(item.imageUrl || item.image_url)}
+                      src={resolveProductImageSrc(
+                        item.imageUrl || item.image_url,
+                      )}
                       alt={item.productName || item.product?.name}
                       onError={handleProductImageError}
-                      className="h-20 w-20 rounded-lg object-cover"
+                      className="h-20 w-20 shrink-0 rounded-2xl bg-[#F2EAE0] object-cover"
                     />
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-gray-900">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-display text-base font-semibold text-[#1C1410]">
                         {item.productName || item.product?.name || "Sản phẩm"}
                       </h3>
-                      <p className="mt-1 text-sm text-gray-600">Số lượng: {item.quantity}</p>
-                      <p className="text-sm text-gray-600">
-                        Đơn giá: {formatCurrency(item.unitPrice || item.price || 0)}
+                      <p className="mt-1 text-xs tabular-nums text-[#5C4D43]">
+                        Số lượng: {item.quantity}
+                      </p>
+                      <p className="text-xs tabular-nums text-[#8C7A6B]">
+                        Đơn giá:{" "}
+                        {formatCurrency(item.unitPrice || item.price || 0)}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold text-coffee-600">
+                    <div className="shrink-0 text-right">
+                      <p className="text-base font-bold tabular-nums text-[#8B4A24]">
                         {formatCurrency(
-                          Number(item.unitPrice || item.price || 0) * Number(item.quantity || 0),
+                          Number(item.unitPrice || item.price || 0) *
+                            Number(item.quantity || 0),
                         )}
                       </p>
                     </div>
@@ -341,31 +389,40 @@ const OrderDetailPage = () => {
             </div>
           </div>
 
-          <div className="space-y-6 lg:col-span-1">
-            <div className="rounded-lg bg-white p-6 shadow-sm">
-              <h2 className="mb-4 text-xl font-bold text-gray-900">Tóm tắt đơn hàng</h2>
-              <div className="space-y-3">
-                <div className="flex justify-between text-gray-600">
-                  <span>Tạm tính:</span>
-                  <span>{formatCurrency(order.totalAmount || 0)}</span>
+          {/* Right: Summary & Customer Info */}
+          <div className="space-y-6 lg:col-span-4">
+            <div className="glass-panel-strong rounded-3xl p-6">
+              <h2 className="font-display text-xl font-bold text-[#1C1410]">
+                Tóm tắt đơn hàng
+              </h2>
+              <div className="mt-5 space-y-3 text-sm">
+                <div className="flex justify-between text-[#5C4D43]">
+                  <span>Tạm tính</span>
+                  <span className="font-medium tabular-nums text-[#1C1410]">
+                    {formatCurrency(order.totalAmount || 0)}
+                  </span>
                 </div>
-                <div className="flex justify-between text-gray-600">
-                  <span>Phí vận chuyển:</span>
-                  <span className="text-green-600">Miễn phí</span>
+                <div className="flex justify-between text-[#5C4D43]">
+                  <span>Phí vận chuyển</span>
+                  <span className="font-semibold text-[#2F6B48]">Miễn phí</span>
                 </div>
                 {(payment?.paymentMethod?.name || isVnpay) && (
-                  <div className="flex items-center justify-between text-gray-600">
-                    <span>Thanh toán:</span>
-                    <span className="flex items-center gap-1 font-medium">
-                      {isVnpay && <CreditCard className="h-4 w-4 text-blue-600" />}
+                  <div className="flex items-center justify-between text-[#5C4D43]">
+                    <span>Thanh toán</span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#1C1410]">
+                      {isVnpay && (
+                        <CreditCard className="h-4 w-4 text-[#8B4A24]" />
+                      )}
                       {payment?.paymentMethod?.name || "VNPay"}
                     </span>
                   </div>
                 )}
-                <div className="border-t border-gray-200 pt-3">
-                  <div className="flex justify-between text-lg font-bold">
-                    <span>Tổng cộng:</span>
-                    <span className="text-coffee-600">
+                <div className="border-t border-[#1C1410]/[0.08] pt-3">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-base font-bold text-[#1C1410]">
+                      Tổng cộng
+                    </span>
+                    <span className="text-xl font-bold tabular-nums text-[#8B4A24]">
                       {formatCurrency(order.totalAmount || 0)}
                     </span>
                   </div>
@@ -376,7 +433,7 @@ const OrderDetailPage = () => {
                 {isPending && (
                   <Button
                     variant="danger"
-                    className="w-full"
+                    className="w-full rounded-full"
                     onClick={handleCancelOrder}
                     isLoading={isCancelling}
                   >
@@ -387,7 +444,7 @@ const OrderDetailPage = () => {
                 {isShipping && (
                   <Button
                     variant="primary"
-                    className="w-full"
+                    className="w-full rounded-full"
                     onClick={handleConfirmReceived}
                     isLoading={isConfirming}
                   >
@@ -396,36 +453,50 @@ const OrderDetailPage = () => {
                 )}
 
                 {isSuccess && (
-                  <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-center">
-                    <CheckCircle className="mx-auto mb-2 h-6 w-6 text-green-600" />
-                    <p className="font-medium text-green-700">Thanh toán thành công</p>
+                  <div className="rounded-2xl border border-[#2F6B48]/25 bg-[#2F6B48]/[0.08] p-4 text-center">
+                    <CheckCircle className="mx-auto mb-1.5 h-5 w-5 text-[#2F6B48]" />
+                    <p className="text-sm font-semibold text-[#2F6B48]">
+                      Thanh toán thành công
+                    </p>
                   </div>
                 )}
 
                 {isCancelled && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-center">
-                    <XCircle className="mx-auto mb-2 h-6 w-6 text-red-600" />
-                    <p className="font-medium text-red-700">Đơn hàng đã bị hủy</p>
+                  <div className="rounded-2xl border border-[#A63A2B]/25 bg-[#A63A2B]/[0.08] p-4 text-center">
+                    <XCircle className="mx-auto mb-1.5 h-5 w-5 text-[#A63A2B]" />
+                    <p className="text-sm font-semibold text-[#A63A2B]">
+                      Đơn hàng đã bị hủy
+                    </p>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="rounded-lg bg-white p-6 shadow-sm">
-              <h2 className="mb-4 text-xl font-bold text-gray-900">Thông tin khách hàng</h2>
-              <div className="space-y-3">
+            <div className="glass-card rounded-3xl p-6">
+              <h2 className="font-display text-xl font-bold text-[#1C1410]">
+                Thông tin giao nhận
+              </h2>
+              <div className="mt-4 space-y-4">
                 <div className="flex items-start gap-3">
-                  <User className="mt-0.5 h-5 w-5 text-gray-400" />
+                  <User className="mt-0.5 h-4 w-4 shrink-0 text-[#8B4A24]" />
                   <div>
-                    <p className="text-sm text-gray-600">Họ tên</p>
-                    <p className="font-medium text-gray-900">{order.customerName || "N/A"}</p>
+                    <p className="text-xs font-medium text-[#8C7A6B]">
+                      Người nhận
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-[#1C1410]">
+                      {order.customerName || "N/A"}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <Package className="mt-0.5 h-5 w-5 text-gray-400" />
+                  <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#8B4A24]" />
                   <div>
-                    <p className="text-sm text-gray-600">Địa chỉ giao hàng</p>
-                    <p className="font-medium text-gray-900">{order.shipAddress || "N/A"}</p>
+                    <p className="text-xs font-medium text-[#8C7A6B]">
+                      Địa chỉ giao hàng
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-[#1C1410]">
+                      {order.shipAddress || "N/A"}
+                    </p>
                   </div>
                 </div>
               </div>
