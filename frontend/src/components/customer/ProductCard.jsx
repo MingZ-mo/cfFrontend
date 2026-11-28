@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { ShoppingCart, SlidersHorizontal } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import useCartStore from "../../stores/useCartStore";
@@ -19,6 +18,7 @@ const ProductCard = ({ product }) => {
     product?.stockQuantity !== undefined &&
     product?.stockQuantity !== null &&
     Number(product.stockQuantity) <= 0;
+  const categoryLabel = product?.categoryName || product?.category?.name;
 
   const handleAddToCart = async (e) => {
     e.preventDefault();
@@ -46,55 +46,68 @@ const ProductCard = ({ product }) => {
     return new Intl.NumberFormat("vi-VN", {
       style: "currency",
       currency: "VND",
-    }).format(price);
+    }).format(Number(price || 0));
   };
 
   return (
-    <Link to={`/products/${product.id}`}>
-      <motion.div
-        whileHover={{ y: -6 }}
-        className="glass-card overflow-hidden rounded-[28px] transition-all duration-300 hover:shadow-[0_24px_60px_rgba(77,48,28,0.18)]"
-      >
-        <div className="relative aspect-square overflow-hidden bg-white/30">
+    <Link
+      to={`/products/${product.id}`}
+      className="group block h-full rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B4A24]"
+    >
+      <article className="glass-card glass-card-hover flex h-full flex-col overflow-hidden rounded-3xl">
+        {/* Image Frame */}
+        <div className="relative aspect-[4/5] overflow-hidden bg-[#F2EAE0]">
           <img
             src={resolveProductImageSrc(product.imageUrl || product.image_url)}
             alt={product.name}
+            loading="lazy"
             onError={handleProductImageError}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
           />
 
-          {product.badge && (
-            <div className="glass-badge absolute left-3 top-3 text-coffee-800">
+          {!hasVariants && isOutOfStock ? (
+            <span className="glass-pill absolute left-3.5 top-3.5 px-3 py-1 text-[11px] font-semibold text-[#A63A2B]">
+              Tạm hết hàng
+            </span>
+          ) : product.badge ? (
+            <span className="glass-pill absolute left-3.5 top-3.5 px-3 py-1 text-[11px] font-semibold text-[#8B4A24]">
               {product.badge}
-            </div>
-          )}
+            </span>
+          ) : null}
         </div>
 
-        <div className="p-5">
-          <h3 className="mb-1 line-clamp-2 text-lg font-semibold text-slate-900">
+        {/* Content */}
+        <div className="flex flex-1 flex-col p-5">
+          {categoryLabel && (
+            <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8C7A6B]">
+              {categoryLabel}
+            </span>
+          )}
+
+          <h3 className="line-clamp-2 font-display text-lg font-semibold leading-snug tracking-tight text-[#1C1410] transition-colors duration-300 group-hover:text-[#8B4A24]">
             {product.name}
           </h3>
 
-          <p className="mb-4 line-clamp-2 text-sm text-slate-500">
-            {product.description}
-          </p>
+          {product.description && (
+            <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#5C4D43]">
+              {product.description}
+            </p>
+          )}
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="mt-auto flex items-end justify-between gap-3 border-t border-[#1C1410]/[0.06] pt-4">
             <div className="min-w-0">
-              <p className="text-xl font-bold text-coffee-700">
+              <p className="text-lg font-bold tracking-tight tabular-nums text-[#8B4A24]">
                 {formatPrice(product.price)}
               </p>
               {product.originalPrice && (
-                <p className="text-sm text-slate-400 line-through">
+                <p className="mt-0.5 text-xs tabular-nums text-[#8C7A6B] line-through">
                   {formatPrice(product.originalPrice)}
                 </p>
               )}
             </div>
 
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
               onClick={handleAddToCart}
               title={
                 hasVariants
@@ -110,26 +123,26 @@ const ProductCard = ({ product }) => {
                     ? "Hết hàng"
                     : "Thêm vào giỏ hàng"
               }
-              className={`glass-button flex shrink-0 items-center gap-1.5 rounded-2xl text-white ${
+              className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 hasVariants
-                  ? "px-3 py-2.5 text-xs font-semibold"
+                  ? "border border-[#8B4A24]/20 bg-[#8B4A24]/[0.08] px-3.5 py-2 text-xs font-semibold text-[#8B4A24] hover:bg-[#8B4A24] hover:text-[#FAF7F2] active:scale-[0.98]"
                   : isOutOfStock
-                    ? "cursor-not-allowed p-3 opacity-50"
-                    : "p-3"
+                    ? "h-10 w-10 cursor-not-allowed bg-[#1C1410]/[0.08] text-[#8C7A6B]"
+                    : "h-10 w-10 bg-[#8B4A24] text-[#FAF7F2] shadow-[0_6px_18px_rgba(139,74,36,0.26)] hover:bg-[#6E3818] hover:shadow-[0_8px_22px_rgba(110,56,24,0.34)] active:scale-[0.96]"
               }`}
             >
               {hasVariants ? (
                 <>
-                  <SlidersHorizontal className="h-4 w-4" />
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
                   <span>Chọn phân loại</span>
                 </>
               ) : (
-                <ShoppingCart className="h-5 w-5" />
+                <ShoppingCart className="h-4 w-4" />
               )}
-            </motion.button>
+            </button>
           </div>
         </div>
-      </motion.div>
+      </article>
     </Link>
   );
 };

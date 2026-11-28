@@ -1,6 +1,5 @@
-﻿import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingCart,
   User,
@@ -11,6 +10,7 @@ import {
   Package,
   Settings,
   Coffee,
+  ChevronDown,
 } from "lucide-react";
 import useAuthStore from "../../stores/useAuthStore";
 import useCartStore from "../../stores/useCartStore";
@@ -49,9 +49,9 @@ const Navbar = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      setIsScrolled(window.scrollY > 16);
     };
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -71,12 +71,30 @@ const Navbar = () => {
 
   useEffect(() => {
     setIsUserMenuOpen(false);
+    setIsMobileMenuOpen(false);
   }, [location.pathname]);
+
+  const isActiveLink = (path) => {
+    if (path === "/") return location.pathname === "/";
+    if (path === "/products") return location.pathname.startsWith("/products");
+    if (path === "/policy/about") {
+      return (
+        location.pathname === "/policy/about" || location.pathname === "/about"
+      );
+    }
+    if (path === "/policy/contact") {
+      return (
+        location.pathname === "/policy/contact" ||
+        location.pathname === "/contact"
+      );
+    }
+    return location.pathname === path;
+  };
 
   const handleSearch = (e) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      navigate(`/products?search=${encodeURIComponent(searchQuery)}`);
+      navigate(`/products?search=${encodeURIComponent(searchQuery.trim())}`);
       setSearchQuery("");
       setIsMobileMenuOpen(false);
     }
@@ -89,252 +107,324 @@ const Navbar = () => {
     navigate("/");
   };
 
+  const cartBadgeText = totalItems > 99 ? "99+" : totalItems;
+
   return (
-    <nav className="fixed left-0 right-0 top-0 z-50 px-3 pt-3 md:px-6 md:pt-5">
-      <div
-        className={`mx-auto max-w-7xl rounded-[28px] border border-white/35 px-4 transition-all duration-300 md:px-6 ${
-          isScrolled
-            ? "glass-panel-strong py-3 shadow-[0_24px_60px_rgba(63,35,16,0.18)]"
-            : "glass-panel py-4"
-        }`}
-      >
-        <div className="flex items-center justify-between gap-4">
-          <Link to="/" className="group flex items-center gap-3">
-            <motion.div
-              whileHover={{ rotate: 12, scale: 1.05 }}
-              transition={{ duration: 0.35 }}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/50 bg-white/45 text-coffee-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]"
-            >
+    <header
+      className={`sticky top-0 z-50 glass-nav ${
+        isScrolled ? "glass-nav-scrolled" : ""
+      }`}
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-4 md:h-20">
+          {/* Brand */}
+          <Link
+            to="/"
+            className="group flex shrink-0 items-center gap-3 focus:outline-none"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#8B4A24] text-[#FAF7F2] shadow-[0_6px_18px_rgba(139,74,36,0.24)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105">
               <Coffee className="h-5 w-5" />
-            </motion.div>
+            </div>
             <div>
-              <span className="block font-display text-xl font-bold tracking-tight text-coffee-950">
+              <span className="block font-display text-xl font-bold leading-none tracking-tight text-[#1C1410]">
                 CoffeeBot
               </span>
-              <span className="hidden text-xs uppercase tracking-[0.28em] text-coffee-700/75 md:block">
-                Premium Beans
+              <span className="mt-1 hidden text-[10px] font-medium uppercase tracking-[0.18em] text-[#8C7A6B] sm:block">
+                Rang Xay Nguyên Chất
               </span>
             </div>
           </Link>
 
+          {/* Desktop Navigation */}
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden items-center gap-1 lg:flex"
+          >
+            {navLinks.map((link) => {
+              const active = isActiveLink(link.to);
+              return (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    active
+                      ? "bg-[#8B4A24]/[0.1] text-[#8B4A24] ring-1 ring-[#8B4A24]/15"
+                      : "text-[#5C4D43] hover:bg-white/70 hover:text-[#1C1410]"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Desktop Search */}
           <form
             onSubmit={handleSearch}
-            className="hidden max-w-md flex-1 items-center md:flex"
+            className="hidden max-w-xs flex-1 items-center md:flex lg:max-w-sm"
           >
             <div className="relative w-full">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm kiếm cà phê, combo, phụ kiện..."
-                className="glass-input w-full pl-11 pr-4"
+                placeholder="Tìm cà phê Robusta, Arabica..."
+                aria-label="Tìm kiếm sản phẩm cà phê"
+                className="w-full rounded-full border border-[#1C1410]/[0.09] bg-white/75 py-2.5 pl-10 pr-4 text-sm text-[#1C1410] placeholder:text-[#8C7A6B] transition-all duration-300 focus:border-[#8B4A24]/45 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C89252]/30"
               />
-              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee-700/60" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C7A6B]" />
             </div>
           </form>
 
-          <div className="hidden items-center gap-2 md:flex">
-            {navLinks.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                className="rounded-2xl px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white/35 hover:text-coffee-700"
-              >
-                {link.label}
-              </Link>
-            ))}
+          {/* Desktop Actions */}
+          <div className="hidden items-center gap-2.5 md:flex">
+            {/* Tablet compact nav link to products when lg nav is hidden */}
+            <Link
+              to="/products"
+              className="rounded-full px-3.5 py-2 text-sm font-medium text-[#5C4D43] hover:bg-white/70 hover:text-[#1C1410] lg:hidden"
+            >
+              Sản phẩm
+            </Link>
 
-            <Link to="/cart" className="relative">
-              <motion.div
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.96 }}
-                className="glass-card flex h-11 w-11 items-center justify-center rounded-2xl"
-              >
-                <ShoppingCart className="h-5 w-5 text-slate-700" />
-                {totalItems > 0 && (
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
-                  >
-                    {totalItems > 99 ? "99+" : totalItems}
-                  </motion.span>
-                )}
-              </motion.div>
+            <Link
+              to="/cart"
+              aria-label={`Giỏ hàng (${totalItems} sản phẩm)`}
+              className="glass-pill relative h-10 w-10 justify-center text-[#1C1410] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/90 hover:text-[#8B4A24] active:scale-[0.96]"
+            >
+              <ShoppingCart className="h-[18px] w-[18px]" />
+              {totalItems > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#8B4A24] px-1.5 text-[10px] font-bold tabular-nums text-[#FAF7F2] ring-2 ring-[#FAF7F2]">
+                  {cartBadgeText}
+                </span>
+              )}
             </Link>
 
             {user ? (
               <div ref={userMenuRef} className="relative">
                 <button
+                  type="button"
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                  className="glass-card flex items-center gap-3 rounded-2xl px-3 py-2 text-left"
+                  aria-expanded={isUserMenuOpen}
+                  aria-haspopup="menu"
+                  className="glass-pill flex h-10 items-center gap-2.5 pl-1.5 pr-3 text-left transition-all duration-300 hover:bg-white/90"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-coffee-700 text-sm font-semibold text-white shadow-lg">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#8B4A24] text-xs font-semibold text-[#FAF7F2]">
                     {user.name?.charAt(0).toUpperCase() || "U"}
                   </div>
-                  <div>
-                    <span className="block text-sm font-semibold text-slate-800">
-                      {user.name}
-                    </span>
-                    <span className="block text-xs text-slate-500">Tài khoản</span>
-                  </div>
+                  <span className="max-w-[120px] truncate text-sm font-medium text-[#1C1410]">
+                    {user.name}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-[#8C7A6B] transition-transform duration-300 ${
+                      isUserMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
 
-                <AnimatePresence>
-                  {isUserMenuOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="glass-popover absolute right-0 mt-3 w-56 rounded-3xl p-2"
+                {isUserMenuOpen && (
+                  <div
+                    role="menu"
+                    className="glass-popover animate-slide-down absolute right-0 mt-2.5 w-56 rounded-2xl p-1.5"
+                  >
+                    <div className="mb-1 border-b border-[#1C1410]/[0.06] px-3 py-2">
+                      <p className="truncate text-sm font-semibold text-[#1C1410]">
+                        {user.name}
+                      </p>
+                      <p className="text-xs text-[#8C7A6B]">Tài khoản của bạn</p>
+                    </div>
+
+                    <Link
+                      to="/profile"
+                      role="menuitem"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-[#1C1410] transition-colors hover:bg-[#8B4A24]/[0.08] hover:text-[#8B4A24]"
                     >
+                      <User className="h-4 w-4 text-[#8B4A24]" />
+                      <span>Thông tin tài khoản</span>
+                    </Link>
+
+                    <Link
+                      to="/profile/orders"
+                      role="menuitem"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-[#1C1410] transition-colors hover:bg-[#8B4A24]/[0.08] hover:text-[#8B4A24]"
+                    >
+                      <Package className="h-4 w-4 text-[#8B4A24]" />
+                      <span>Đơn hàng của tôi</span>
+                    </Link>
+
+                    {isEnterpriseUser && (
                       <Link
-                        to="/profile"
+                        to="/admin"
+                        role="menuitem"
                         onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-slate-700 hover:bg-white/35"
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-[#1C1410] transition-colors hover:bg-[#8B4A24]/[0.08] hover:text-[#8B4A24]"
                       >
-                        <User className="h-4 w-4 text-coffee-700" />
-                        <span>Tài khoản</span>
+                        <Settings className="h-4 w-4 text-[#8B4A24]" />
+                        <span>Trang quản trị</span>
                       </Link>
-                      <Link
-                        to="/profile/orders"
-                        onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-slate-700 hover:bg-white/35"
-                      >
-                        <Package className="h-4 w-4 text-coffee-700" />
-                        <span>Đơn hàng</span>
-                      </Link>
-                      {isEnterpriseUser && (
-                        <Link
-                          to="/admin"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-slate-700 hover:bg-white/35"
-                        >
-                          <Settings className="h-4 w-4 text-coffee-700" />
-                          <span>Quản trị</span>
-                        </Link>
-                      )}
-                      <div className="mb-1 mt-0.5 border-t border-white/25" />
-                      <button
-                        onClick={handleLogout}
-                        className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm text-rose-600 hover:bg-rose-50/80"
-                      >
-                        <LogOut className="h-4 w-4" />
-                        <span>Đăng xuất</span>
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                    )}
+
+                    <div className="my-1 border-t border-[#1C1410]/[0.06]" />
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[#A63A2B] transition-colors hover:bg-[#A63A2B]/[0.08]"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <Link
                 to="/login"
-                className="glass-button px-5 py-2.5 text-sm font-semibold text-white"
+                className="glass-button inline-flex h-10 items-center px-5 text-sm font-semibold text-[#FAF7F2]"
               >
                 Đăng nhập
               </Link>
             )}
           </div>
 
-          <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="glass-card flex h-11 w-11 items-center justify-center rounded-2xl md:hidden"
-          >
-            {isMobileMenuOpen ? (
-              <X className="h-6 w-6 text-slate-700" />
-            ) : (
-              <Menu className="h-6 w-6 text-slate-700" />
-            )}
-          </button>
+          {/* Mobile Quick Actions */}
+          <div className="flex items-center gap-2 md:hidden">
+            <Link
+              to="/cart"
+              aria-label={`Giỏ hàng (${totalItems} sản phẩm)`}
+              className="glass-pill relative h-10 w-10 justify-center text-[#1C1410] active:scale-[0.96]"
+            >
+              <ShoppingCart className="h-[18px] w-[18px]" />
+              {totalItems > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#8B4A24] px-1 text-[10px] font-bold tabular-nums text-[#FAF7F2] ring-2 ring-[#FAF7F2]">
+                  {cartBadgeText}
+                </span>
+              )}
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-label={isMobileMenuOpen ? "Đóng menu" : "Mở menu"}
+              aria-expanded={isMobileMenuOpen}
+              className="glass-pill h-10 w-10 justify-center text-[#1C1410] active:scale-[0.96]"
+            >
+              {isMobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+          </div>
         </div>
 
-        <form onSubmit={handleSearch} className="relative mt-4 md:hidden">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm kiếm cà phê..."
-            className="glass-input w-full pl-11 pr-4"
-          />
-          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-coffee-700/60" />
+        {/* Mobile Search Bar */}
+        <form onSubmit={handleSearch} className="pb-3 md:hidden">
+          <div className="relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm kiếm cà phê rang xay..."
+              aria-label="Tìm kiếm sản phẩm cà phê"
+              className="w-full rounded-full border border-[#1C1410]/[0.09] bg-white/80 py-2 pl-10 pr-4 text-sm text-[#1C1410] placeholder:text-[#8C7A6B] focus:border-[#8B4A24]/45 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C89252]/30"
+            />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C7A6B]" />
+          </div>
         </form>
 
-        <AnimatePresence>
-          {isMobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mt-4 overflow-hidden rounded-[24px] border border-white/20 bg-white/12 px-4 pb-4 pt-3 md:hidden"
-            >
-              <div className="space-y-1">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.to}
-                    to={link.to}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="block rounded-2xl px-3 py-3 text-sm font-medium text-slate-700 hover:bg-white/35"
-                  >
-                    {link.label}
-                  </Link>
-                ))}
+        {/* Mobile Drawer Menu */}
+        {isMobileMenuOpen && (
+          <div className="animate-slide-down pb-4 md:hidden">
+            <div className="glass-card rounded-2xl p-2">
+              <nav aria-label="Điều hướng di động" className="space-y-1">
+                {navLinks.map((link) => {
+                  const active = isActiveLink(link.to);
+                  return (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className={`block rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                        active
+                          ? "bg-[#8B4A24]/[0.1] text-[#8B4A24]"
+                          : "text-[#1C1410] hover:bg-white/70"
+                      }`}
+                    >
+                      {link.label}
+                    </Link>
+                  );
+                })}
                 <Link
                   to="/cart"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="block rounded-2xl px-3 py-3 text-sm font-medium text-slate-700 hover:bg-white/35"
+                  className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#1C1410] hover:bg-white/70"
                 >
-                  Giỏ hàng ({totalItems})
+                  <span>Giỏ hàng</span>
+                  <span className="rounded-full bg-[#8B4A24]/10 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#8B4A24]">
+                    {totalItems}
+                  </span>
                 </Link>
-                {user ? (
-                  <>
-                    <Link
-                      to="/profile"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block rounded-2xl px-3 py-3 text-sm font-medium text-slate-700 hover:bg-white/35"
-                    >
-                      Tài khoản
-                    </Link>
-                    <Link
-                      to="/profile/orders"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block rounded-2xl px-3 py-3 text-sm font-medium text-slate-700 hover:bg-white/35"
-                    >
-                      Đơn hàng
-                    </Link>
-                    {isEnterpriseUser && (
-                      <Link
-                        to="/admin"
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        className="block rounded-2xl px-3 py-3 text-sm font-medium text-slate-700 hover:bg-white/35"
-                      >
-                        Quản trị
-                      </Link>
-                    )}
-                    <button
-                      onClick={() => {
-                        handleLogout();
-                        setIsMobileMenuOpen(false);
-                      }}
-                      className="block w-full rounded-2xl px-3 py-3 text-left text-sm font-medium text-rose-600 hover:bg-rose-50/80"
-                    >
-                      Đăng xuất
-                    </button>
-                  </>
-                ) : (
+              </nav>
+
+              <div className="my-2 border-t border-[#1C1410]/[0.06]" />
+
+              {user ? (
+                <div className="space-y-1">
                   <Link
-                    to="/login"
+                    to="/profile"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="block rounded-2xl px-3 py-3 text-sm font-medium text-coffee-700 hover:bg-white/35"
+                    className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#1C1410] hover:bg-white/70"
                   >
-                    Đăng nhập
+                    <User className="h-4 w-4 text-[#8B4A24]" />
+                    <span>Tài khoản ({user.name})</span>
                   </Link>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                  <Link
+                    to="/profile/orders"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#1C1410] hover:bg-white/70"
+                  >
+                    <Package className="h-4 w-4 text-[#8B4A24]" />
+                    <span>Đơn hàng</span>
+                  </Link>
+                  {isEnterpriseUser && (
+                    <Link
+                      to="/admin"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#1C1410] hover:bg-white/70"
+                    >
+                      <Settings className="h-4 w-4 text-[#8B4A24]" />
+                      <span>Quản trị</span>
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleLogout();
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[#A63A2B] hover:bg-[#A63A2B]/[0.08]"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="glass-button mt-1 flex w-full items-center justify-center py-2.5 text-sm font-semibold text-[#FAF7F2]"
+                >
+                  Đăng nhập
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-    </nav>
+    </header>
   );
 };
 
