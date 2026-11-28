@@ -8,11 +8,7 @@ import {
   FeaturedProductsSection,
   CTASection,
   PromotionsSection,
-  AboutSection,
-  ReviewsSection,
   HowToOrderSection,
-  ContactSection,
-  PolicyLinksSection,
 } from "../../components/customer/sections";
 
 const HomePage = () => {
@@ -98,17 +94,15 @@ const HomePage = () => {
 
   return (
     <div className="min-h-screen">
-      <HeroSection />
+      <HeroSection highlightProduct={featuredProducts[0]} />
       <FeaturesSection />
       <FeaturedProductsSection
         products={featuredProducts}
         isLoading={isLoading}
       />
       <PromotionsSection coupons={activeCoupons} products={promotionProducts} />
-      <CTASection />
       <HowToOrderSection />
-      <ReviewsSection />
-      <PolicyLinksSection />
+      <CTASection />
     </div>
   );
 };
