@@ -34,6 +34,7 @@ import {
 } from "recharts";
 import { inventoryAPI, orderAPI, productAPI, userAPI } from "../../services";
 import { formatCurrency, formatDate } from "../../utils/formatDate";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const NEW_CUSTOMER_DAYS = 30;
 const LOW_STOCK_THRESHOLD = 10;
@@ -78,6 +79,7 @@ const formatCompactCurrency = (amount) => {
 };
 
 const DashboardPage = () => {
+  useDocumentTitle("Quản trị hệ thống");
   const [stats, setStats] = useState({
     totalOrders: 0,
     totalRevenue: 0,

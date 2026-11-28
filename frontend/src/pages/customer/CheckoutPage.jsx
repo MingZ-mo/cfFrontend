@@ -15,6 +15,7 @@ import { couponAPI, orderAPI, paymentAPI, addressAPI } from "../../services";
 import provinceAPI from "../../services/provinceAPI";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency } from "../../utils/formatDate";
 import {
   handleProductImageError,
@@ -43,6 +44,21 @@ const unwrapResponseData = (response) => response?.data?.data || response?.data 
 const unwrapListData = (response) => {
   const data = unwrapResponseData(response);
   return Array.isArray(data) ? data : [];
+};
+
+const VIETNAM_PHONE_REGEX = /^(0[35789])[0-9]{8}$/;
+const normalizePhoneNumber = (value) =>
+  String(value || "").replace(/[\s.-]+/g, "").trim();
+
+const getPhoneValidationError = (phoneValue) => {
+  const normalized = normalizePhoneNumber(phoneValue);
+  if (!normalized) {
+    return "Vui lòng nhập số điện thoại";
+  }
+  if (!VIETNAM_PHONE_REGEX.test(normalized)) {
+    return "Số điện thoại không hợp lệ (gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09)";
+  }
+  return "";
 };
 
 const CheckoutPage = () => {
@@ -86,6 +102,13 @@ const CheckoutPage = () => {
   const [selectedProvince, setSelectedProvince] = useState(null);
   const [selectedDistrict, setSelectedDistrict] = useState(null);
   const [selectedWard, setSelectedWard] = useState(null);
+  const [isManualDistrict, setIsManualDistrict] = useState(false);
+  const [isManualWard, setIsManualWard] = useState(false);
+  const [manualDistrict, setManualDistrict] = useState("");
+  const [manualWard, setManualWard] = useState("");
+  const [locationFallbackNotice, setLocationFallbackNotice] = useState("");
+
+  useDocumentTitle("Thanh toán");
 
   // Address management states
   const [addressMode, setAddressMode] = useState("new"); // "existing" or "new"
@@ -102,6 +125,7 @@ const CheckoutPage = () => {
     note: "",
     paymentMethod: "COD",
   });
+  const [phoneError, setPhoneError] = useState("");
 
   useEffect(() => {
     const fetchProvinces = async () => {
@@ -192,6 +216,13 @@ const CheckoutPage = () => {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    if (name === "phoneNumber" && phoneError) {
+      setPhoneError(getPhoneValidationError(value));
+    }
+  };
+
+  const handlePhoneBlur = () => {
+    setPhoneError(getPhoneValidationError(formData.phoneNumber));
   };
 
   const handleProvinceChange = async (e) => {
@@ -209,14 +240,32 @@ const CheckoutPage = () => {
     setSelectedProvince(province);
     setSelectedDistrict(null);
     setSelectedWard(null);
+    setDistricts([]);
     setWards([]);
+    setIsManualDistrict(false);
+    setIsManualWard(false);
+    setManualDistrict("");
+    setManualWard("");
+    setLocationFallbackNotice("");
 
     try {
       const data = await provinceAPI.getDistrictsByProvince(provinceCode);
-      setDistricts(data.districts || []);
+      const loadedDistricts = data?.districts || [];
+      setDistricts(loadedDistricts);
+      if (loadedDistricts.length === 0) {
+        setIsManualDistrict(true);
+        setIsManualWard(true);
+        setLocationFallbackNotice(
+          "Không tìm thấy dữ liệu Quận/Huyện tự động. Vui lòng nhập tay bên dưới.",
+        );
+      }
     } catch (error) {
       console.error("Error fetching districts:", error);
-      toastError("Không thể tải danh sách quận/huyện");
+      setIsManualDistrict(true);
+      setIsManualWard(true);
+      setLocationFallbackNotice(
+        "Dịch vụ địa giới hành chính tạm thời gián đoạn — bạn có thể nhập tay Quận/Huyện và Phường/Xã.",
+      );
     }
   };
 
@@ -232,13 +281,26 @@ const CheckoutPage = () => {
     const district = districts.find((d) => d.code === parseInt(districtCode, 10));
     setSelectedDistrict(district);
     setSelectedWard(null);
+    setWards([]);
+    setIsManualWard(false);
+    setManualWard("");
 
     try {
       const data = await provinceAPI.getWardsByDistrict(districtCode);
-      setWards(data.wards || []);
+      const loadedWards = data?.wards || [];
+      setWards(loadedWards);
+      if (loadedWards.length === 0) {
+        setIsManualWard(true);
+        setLocationFallbackNotice(
+          "Không thể tải danh sách Phường/Xã tự động — bạn có thể nhập tay bên dưới.",
+        );
+      }
     } catch (error) {
       console.error("Error fetching wards:", error);
-      toastError("Không thể tải danh sách phường/xã");
+      setIsManualWard(true);
+      setLocationFallbackNotice(
+        "Không thể tải danh sách Phường/Xã tự động — bạn có thể nhập tay bên dưới.",
+      );
     }
   };
 
@@ -322,9 +384,21 @@ const CheckoutPage = () => {
 
     if (isSubmitting) return;
 
-    // Validate - phần nào phụ thuộc vào addressMode
-    if (!formData.fullName || !formData.phoneNumber) {
-      toastError("Vui lòng điền đầy đủ thông tin cá nhân");
+    // Validate họ tên & SĐT Việt Nam
+    const trimmedFullName = String(formData.fullName || "").trim();
+    const normalizedPhone = normalizePhoneNumber(formData.phoneNumber);
+    const nextPhoneError = getPhoneValidationError(normalizedPhone);
+    if (nextPhoneError) {
+      setPhoneError(nextPhoneError);
+    }
+
+    if (!trimmedFullName) {
+      toastError("Vui lòng nhập họ và tên người nhận");
+      return;
+    }
+
+    if (nextPhoneError) {
+      toastError(nextPhoneError);
       return;
     }
 
@@ -338,13 +412,18 @@ const CheckoutPage = () => {
         return;
       }
     } else if (addressMode === "new") {
+      const resolvedDistrict = isManualDistrict
+        ? manualDistrict.trim()
+        : selectedDistrict?.name;
+      const resolvedWard = isManualWard
+        ? manualWard.trim()
+        : selectedWard?.name;
+
       if (
-        !formData.shipAddress ||
-        !formData.fullName ||
-        !formData.phoneNumber ||
+        !String(formData.shipAddress || "").trim() ||
         !selectedProvince ||
-        !selectedDistrict ||
-        !selectedWard
+        !resolvedDistrict ||
+        !resolvedWard
       ) {
         toastError("Vui lòng điền đầy đủ thông tin địa chỉ mới");
         return;
@@ -387,18 +466,25 @@ const CheckoutPage = () => {
       if (addressMode === "existing") {
         orderData.addressId = selectedAddressId;
       } else if (addressMode === "new") {
+        const resolvedDistrictName = isManualDistrict
+          ? manualDistrict.trim()
+          : selectedDistrict?.name;
+        const resolvedWardName = isManualWard
+          ? manualWard.trim()
+          : selectedWard?.name;
+
         const fullAddress = [
-          formData.shipAddress,
-          selectedWard?.name,
-          selectedDistrict?.name,
+          formData.shipAddress.trim(),
+          resolvedWardName,
+          resolvedDistrictName,
           selectedProvince?.name,
         ]
           .filter(Boolean)
           .join(", ");
 
         orderData.newAddress = {
-          receiverName: formData.fullName,
-          phoneNumber: formData.phoneNumber,
+          receiverName: trimmedFullName,
+          phoneNumber: normalizedPhone,
           fullAddress: fullAddress,
           addressType: newAddressType,
           isDefault: false,
@@ -437,6 +523,7 @@ const CheckoutPage = () => {
       console.error("Lỗi khi đặt hàng:", error);
       toastError(
         error?.message ||
+        error?.errors?.[0]?.message ||
         (createdOrderId
           ? `Đơn hàng #${createdOrderId} đã tạo nhưng chưa hoàn tất xử lý.`
           : null) ||
@@ -511,6 +598,9 @@ const CheckoutPage = () => {
                     type="tel"
                     value={formData.phoneNumber}
                     onChange={handleInputChange}
+                    onBlur={handlePhoneBlur}
+                    error={phoneError}
+                    placeholder="VD: 0901234567"
                     required
                     icon={<Phone className="h-5 w-5" />}
                   />
@@ -631,42 +721,104 @@ const CheckoutPage = () => {
                         </select>
                       </div>
 
+                      {locationFallbackNotice && (
+                        <div className="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-800">
+                          {locationFallbackNotice}
+                        </div>
+                      )}
+
                       <div>
-                        <label className="mb-2 block text-sm font-medium text-gray-700">
-                          Quận / Huyện <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          value={selectedDistrict?.code || ""}
-                          onChange={handleDistrictChange}
-                          disabled={!selectedProvince}
-                          className="glass-select w-full disabled:cursor-not-allowed disabled:bg-gray-100"
-                        >
-                          <option value="">Chọn quận/huyện</option>
-                          {districts.map((district) => (
-                            <option key={district.code} value={district.code}>
-                              {district.name}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="mb-2 flex items-center justify-between">
+                          <label className="block text-sm font-medium text-gray-700">
+                            Quận / Huyện <span className="text-red-500">*</span>
+                          </label>
+                          {districts.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextManual = !isManualDistrict;
+                                setIsManualDistrict(nextManual);
+                                if (nextManual) {
+                                  setIsManualWard(true);
+                                } else {
+                                  setManualDistrict("");
+                                  setManualWard("");
+                                }
+                              }}
+                              className="text-xs font-medium text-coffee-700 hover:underline"
+                            >
+                              {isManualDistrict ? "Chọn từ danh sách" : "Nhập tay"}
+                            </button>
+                          )}
+                        </div>
+                        {isManualDistrict ? (
+                          <input
+                            type="text"
+                            value={manualDistrict}
+                            onChange={(e) => setManualDistrict(e.target.value)}
+                            disabled={!selectedProvince}
+                            placeholder="Nhập Quận / Huyện (VD: Quận 1)"
+                            className="glass-input w-full disabled:cursor-not-allowed disabled:bg-gray-100"
+                          />
+                        ) : (
+                          <select
+                            value={selectedDistrict?.code || ""}
+                            onChange={handleDistrictChange}
+                            disabled={!selectedProvince}
+                            className="glass-select w-full disabled:cursor-not-allowed disabled:bg-gray-100"
+                          >
+                            <option value="">Chọn quận/huyện</option>
+                            {districts.map((district) => (
+                              <option key={district.code} value={district.code}>
+                                {district.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </div>
 
                       <div>
-                        <label className="mb-2 block text-sm font-medium text-gray-700">
-                          Phường / Xã <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          value={selectedWard?.code || ""}
-                          onChange={handleWardChange}
-                          disabled={!selectedDistrict}
-                          className="glass-select w-full disabled:cursor-not-allowed disabled:bg-gray-100"
-                        >
-                          <option value="">Chọn phường/xã</option>
-                          {wards.map((ward) => (
-                            <option key={ward.code} value={ward.code}>
-                              {ward.name}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="mb-2 flex items-center justify-between">
+                          <label className="block text-sm font-medium text-gray-700">
+                            Phường / Xã <span className="text-red-500">*</span>
+                          </label>
+                          {!isManualDistrict && wards.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsManualWard((prev) => !prev);
+                                setManualWard("");
+                              }}
+                              className="text-xs font-medium text-coffee-700 hover:underline"
+                            >
+                              {isManualWard ? "Chọn từ danh sách" : "Nhập tay"}
+                            </button>
+                          )}
+                        </div>
+                        {isManualWard ? (
+                          <input
+                            type="text"
+                            value={manualWard}
+                            onChange={(e) => setManualWard(e.target.value)}
+                            disabled={!selectedProvince}
+                            placeholder="Nhập Phường / Xã (VD: Phường Bến Nghé)"
+                            className="glass-input w-full disabled:cursor-not-allowed disabled:bg-gray-100"
+                          />
+                        ) : (
+                          <select
+                            value={selectedWard?.code || ""}
+                            onChange={handleWardChange}
+                            disabled={!selectedDistrict}
+                            className="glass-select w-full disabled:cursor-not-allowed disabled:bg-gray-100"
+                          >
+                            <option value="">Chọn phường/xã</option>
+                            {wards.map((ward) => (
+                              <option key={ward.code} value={ward.code}>
+                                {ward.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </div>
 
                       {/* Address type selection */}

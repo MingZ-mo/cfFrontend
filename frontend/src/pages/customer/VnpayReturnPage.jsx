@@ -14,6 +14,7 @@ import {
 import { orderAPI, paymentAPI, receiptAPI } from "../../services";
 import useCartStore from "../../stores/useCartStore";
 import Button from "../../components/ui/Button";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency, formatDate } from "../../utils/formatDate";
 
 const STATUS_STYLES = {
@@ -74,6 +75,7 @@ const getResultState = ({ verifyResult, payment, order }) => {
 };
 
 const VnpayReturnPage = () => {
+  useDocumentTitle("Kết quả thanh toán VNPay");
   const location = useLocation();
   const { fetchCart } = useCartStore();
   const [isLoading, setIsLoading] = useState(true);

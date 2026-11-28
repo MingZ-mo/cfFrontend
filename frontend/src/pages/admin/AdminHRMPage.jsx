@@ -565,7 +565,6 @@ const AdminHRMPage = () => {
             <tbody className="divide-y divide-white/60">
               {filteredEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).length > 0 ? (
                 filteredEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((employee) => {
-                  // console.log(employee);
                   const displayName =
                     employee.userName
                   const displayEmail =

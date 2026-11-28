@@ -13,6 +13,7 @@ import { orderAPI, paymentAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
 import Button from "../../components/ui/Button";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency } from "../../utils/formatDate";
 import {
   handleProductImageError,
@@ -133,6 +134,8 @@ const OrderDetailPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+
+  useDocumentTitle(order?.id ? `Đơn hàng #${order.id}` : "Chi tiết đơn hàng");
 
   const fetchPayment = async (orderId) => {
     try {

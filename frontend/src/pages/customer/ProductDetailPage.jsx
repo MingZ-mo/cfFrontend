@@ -3,7 +3,6 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingCart,
-  Heart,
   Star,
   Minus,
   Plus,
@@ -17,6 +16,7 @@ import Button from "../../components/ui/Button";
 import { productAPI } from "../../services";
 import useCartStore from "../../stores/useCartStore";
 import useToastStore from "../../stores/useToastStore";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency } from "../../utils/formatDate";
 import {
   handleProductImageError,
@@ -37,8 +37,12 @@ const ProductDetailPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [isLiked, setIsLiked] = useState(false);
   const [relatedProducts, setRelatedProducts] = useState([]);
+
+  useDocumentTitle(
+    product?.name || "Chi tiết sản phẩm",
+    product?.description || undefined,
+  );
 
   useEffect(() => {
     const fetchProductDetail = async () => {
@@ -54,12 +58,16 @@ const ProductDetailPage = () => {
         }
 
         setProduct(fetchedProduct);
-        setSelectedVariant(
+        const initialVariant =
           Array.isArray(fetchedProduct.variants) && fetchedProduct.variants.length > 0
             ? fetchedProduct.variants[0]
-            : null,
+            : null;
+        setSelectedVariant(initialVariant);
+        const initialStock = Math.max(
+          0,
+          Number(initialVariant?.stockQuantity ?? fetchedProduct.stockQuantity ?? 0) || 0,
         );
-        setQuantity(1);
+        setQuantity(initialStock > 0 ? 1 : 0);
 
         // Fetch related products (same category)
         if (fetchedProduct?.categoryId) {
@@ -88,6 +96,12 @@ const ProductDetailPage = () => {
     fetchProductDetail();
   }, [id, toastError]);
 
+  const availableStock = Math.max(
+    0,
+    Number(selectedVariant?.stockQuantity ?? product?.stockQuantity ?? 0) || 0,
+  );
+  const isOutOfStock = availableStock <= 0;
+
   const effectivePrice = selectedVariant
     ? Number(
         selectedVariant.finalPrice ??
@@ -96,18 +110,25 @@ const ProductDetailPage = () => {
     : Number(product?.price || 0);
 
   const handleQuantityChange = (rawValue) => {
+    if (isOutOfStock) {
+      setQuantity(0);
+      return;
+    }
     const digits = String(rawValue).replace(/\D/g, "");
     if (!digits) {
       setQuantity(1);
       return;
     }
     const parsed = parseInt(digits, 10);
-    const maxStock = Math.max(1, Number(product?.stockQuantity || 1));
-    setQuantity(Math.min(maxStock, Math.max(1, parsed)));
+    setQuantity(Math.min(availableStock, Math.max(1, parsed)));
   };
 
   const handleAddToCart = async () => {
-    if (!product?.stockQuantity || quantity > product.stockQuantity) {
+    if (isOutOfStock) {
+      toastError("Sản phẩm hiện đã hết hàng");
+      return;
+    }
+    if (quantity < 1 || quantity > availableStock) {
       toastError("Số lượng vượt quá tồn kho hiện có");
       return;
     }
@@ -121,7 +142,11 @@ const ProductDetailPage = () => {
   };
 
   const handleBuyNow = async () => {
-    if (!product?.stockQuantity || quantity > product.stockQuantity) {
+    if (isOutOfStock) {
+      toastError("Sản phẩm hiện đã hết hàng");
+      return;
+    }
+    if (quantity < 1 || quantity > availableStock) {
       toastError("Số lượng vượt quá tồn kho hiện có");
       return;
     }
@@ -166,9 +191,7 @@ const ProductDetailPage = () => {
       </div>
     );
   }
-  // console.log(product);
 
-  // Mock images array (in real app, comes from backend)
   const images = product.images?.length
     ? product.images.map(resolveProductImageSrc)
     : [resolveProductImageSrc(product.imageUrl || product.image_url)];
@@ -206,17 +229,6 @@ const ProductDetailPage = () => {
                   className="w-full h-full object-cover"
                 />
               </AnimatePresence>
-
-              {/* Like button */}
-              <button
-                onClick={() => setIsLiked(!isLiked)}
-                className="absolute top-4 right-4 p-3 bg-white rounded-full shadow-md hover:scale-110 transition-transform"
-              >
-                <Heart
-                  className={`w-6 h-6 ${isLiked ? "fill-red-500 text-red-500" : "text-gray-400"
-                    }`}
-                />
-              </button>
 
               {/* Badge */}
               {product.badge && (
@@ -256,23 +268,26 @@ const ProductDetailPage = () => {
               {product.name}
             </h1>
 
-            {/* Rating */}
-            <div className="flex items-center gap-2 mb-4">
-              <div className="flex items-center gap-1">
-                {[...Array(5)].map((_, i) => (
-                  <Star
-                    key={i}
-                    className={`w-5 h-5 ${i < Math.floor(product.rating || 4.5)
-                      ? "fill-yellow-400 text-yellow-400"
-                      : "text-gray-300"
+            {/* Chỉ hiển thị rating khi có dữ liệu đánh giá thực từ backend */}
+            {Number(product.rating) > 0 && Number(product.reviews) > 0 && (
+              <div className="flex items-center gap-2 mb-4">
+                <div className="flex items-center gap-1">
+                  {[...Array(5)].map((_, i) => (
+                    <Star
+                      key={i}
+                      className={`w-5 h-5 ${
+                        i < Math.floor(Number(product.rating))
+                          ? "fill-yellow-400 text-yellow-400"
+                          : "text-gray-300"
                       }`}
-                  />
-                ))}
+                    />
+                  ))}
+                </div>
+                <span className="text-gray-600">
+                  ({product.reviews} đánh giá)
+                </span>
               </div>
-              <span className="text-gray-600">
-                ({product.reviews || 0} đánh giá)
-              </span>
-            </div>
+            )}
 
             {/* Price */}
             <div className="mb-6">
@@ -314,7 +329,18 @@ const ProductDetailPage = () => {
                       <button
                         key={variant.id}
                         type="button"
-                        onClick={() => setSelectedVariant(variant)}
+                        onClick={() => {
+                          setSelectedVariant(variant);
+                          const variantStock = Math.max(
+                            0,
+                            Number(variant?.stockQuantity ?? product?.stockQuantity ?? 0) || 0,
+                          );
+                          setQuantity((prev) =>
+                            variantStock <= 0
+                              ? 0
+                              : Math.min(variantStock, Math.max(1, prev)),
+                          );
+                        }}
                         className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
                           isSelected
                             ? "border-coffee-600 bg-coffee-50 text-coffee-700"
@@ -340,11 +366,11 @@ const ProductDetailPage = () => {
             {/* Stock Status */}
             <div className="mb-6">
               <p
-                className={`font-medium ${product.stockQuantity > 0 ? "text-green-600" : "text-red-600"
+                className={`font-medium ${!isOutOfStock ? "text-green-600" : "text-red-600"
                   }`}
               >
-                {product.stockQuantity > 0
-                  ? `Còn ${product.stockQuantity} sản phẩm`
+                {!isOutOfStock
+                  ? `Còn ${availableStock} sản phẩm`
                   : "Hết hàng"}
               </p>
             </div>
@@ -357,37 +383,36 @@ const ProductDetailPage = () => {
                   <button
                     type="button"
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="p-3 hover:bg-gray-100 transition-colors"
+                    disabled={isOutOfStock || quantity <= 1}
+                    className="p-3 hover:bg-gray-100 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Minus className="w-5 h-5" />
                   </button>
                   <input
                     type="text"
                     inputMode="numeric"
-                    value={quantity}
+                    value={isOutOfStock ? 0 : quantity}
                     onChange={(e) => handleQuantityChange(e.target.value)}
-                    disabled={Number(product.stockQuantity || 0) <= 0}
-                    className="w-16 text-center font-semibold bg-transparent outline-none"
+                    disabled={isOutOfStock}
+                    className="w-16 text-center font-semibold bg-transparent outline-none disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label="Số lượng mua"
                   />
                   <button
                     type="button"
-                    onClick={() =>
-                      setQuantity(
-                        Math.min(
-                          Math.max(Number(product.stockQuantity || 1), 1),
-                          quantity + 1,
-                        ),
-                      )
-                    }
-                    disabled={Number(product.stockQuantity || 0) <= 0}
+                    onClick={() => {
+                      if (isOutOfStock) return;
+                      setQuantity(Math.min(availableStock, quantity + 1));
+                    }}
+                    disabled={isOutOfStock || quantity >= availableStock}
                     className="p-3 hover:bg-gray-100 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Plus className="w-5 h-5" />
                   </button>
                 </div>
                 <span className="text-gray-600 text-sm">
-                  {product.stockQuantity} sản phẩm có sẵn
+                  {isOutOfStock
+                    ? "Hết hàng"
+                    : `${availableStock} sản phẩm có sẵn`}
                 </span>
               </div>
             </div>
@@ -398,7 +423,7 @@ const ProductDetailPage = () => {
                 onClick={handleAddToCart}
                 variant="outline"
                 className="flex-1"
-                disabled={!product.stockQuantity}
+                disabled={isOutOfStock}
               >
                 <ShoppingCart className="w-5 h-5 mr-2" />
                 Thêm vào giỏ
@@ -407,7 +432,7 @@ const ProductDetailPage = () => {
                 onClick={handleBuyNow}
                 variant="primary"
                 className="flex-1"
-                disabled={!product.stockQuantity}
+                disabled={isOutOfStock}
               >
                 Mua ngay
               </Button>

@@ -68,6 +68,7 @@ const AdminPayrollPage = lazy(() => import("./pages/admin/AdminPayrollPage"));
 const AdminMyAttendancePage = lazy(
   () => import("./pages/admin/AdminMyAttendancePage"),
 );
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -350,7 +351,7 @@ function App() {
               <Route path="payroll" element={<AdminPayrollPage />} />
             </Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

@@ -1,9 +1,9 @@
 import axiosInstance from "./axiosConfig";
 
 const couponAPI = {
-  // Lấy tất cả mã giảm giá
-  getAllCoupons: async () => {
-    return await axiosInstance.get("/coupons/");
+  // Lấy tất cả mã giảm giá (yêu cầu đăng nhập)
+  getAllCoupons: async (config = {}) => {
+    return await axiosInstance.get("/coupons/", config);
   },
 
   // Lấy mã giảm giá theo code

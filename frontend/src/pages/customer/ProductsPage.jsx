@@ -6,6 +6,7 @@ import ProductCard from "../../components/customer/ProductCard";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
 import { productAPI, categoryAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const ITEMS_PER_PAGE = 6;
 
@@ -22,6 +23,10 @@ const ProductsPage = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const searchQuery = (searchParams.get("search") || "").trim();
+
+  useDocumentTitle(
+    searchQuery ? `Tìm kiếm: ${searchQuery}` : "Sản phẩm",
+  );
 
   useEffect(() => {
     const fetchCategories = async () => {

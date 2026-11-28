@@ -13,8 +13,10 @@ import {
   AboutSection,
   ReviewsSection,
 } from "../../components/customer/sections";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const AboutPage = () => {
+  useDocumentTitle("Về chúng tôi");
   const stats = [
     { icon: Users, label: "Khách hàng", value: "10,000+" },
     { icon: Coffee, label: "Sản phẩm", value: "50+" },

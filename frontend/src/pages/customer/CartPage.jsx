@@ -6,6 +6,7 @@ import useCartStore from "../../stores/useCartStore";
 import useToastStore from "../../stores/useToastStore";
 import Button from "../../components/ui/Button";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency } from "../../utils/formatDate";
 import {
   handleProductImageError,
@@ -13,6 +14,7 @@ import {
 } from "../../utils/productImage";
 
 const CartPage = () => {
+  useDocumentTitle("Giỏ hàng");
   const navigate = useNavigate();
   const toast = useToastStore();
   const { items, isLoading, fetchCart, updateQuantity, removeFromCart } = useCartStore();

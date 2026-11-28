@@ -92,13 +92,6 @@ const AdminWarehousePage = () => {
       const productsData = extractArray(productsRes, "products");
       const suppliersData = extractArray(suppliersRes, "suppliers");
 
-      console.log("Warehouse Data Extracted:", {
-        inventory: inventoryData.length,
-        imports: importsData.length,
-        products: productsData.length,
-        suppliers: suppliersData.length
-      });
-
       setInventory(inventoryData);
       setImports(importsData);
       setProducts(productsData.filter((p) => p.isActive !== 0));
@@ -112,7 +105,6 @@ const AdminWarehousePage = () => {
         const lowStockData = Array.isArray(lowStockRes.data.inventory)
           ? lowStockRes.data.inventory
           : [];
-        // console.log("Low stock data:", lowStockData);
         setLowStockProducts(lowStockData);
       }
     } catch (error) {

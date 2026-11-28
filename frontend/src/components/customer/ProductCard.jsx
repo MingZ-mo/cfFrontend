@@ -1,7 +1,6 @@
-﻿import { motion } from "framer-motion";
-import { ShoppingCart, Heart } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { ShoppingCart, SlidersHorizontal } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import useCartStore from "../../stores/useCartStore";
 import useToastStore from "../../stores/useToastStore";
 import {
@@ -10,17 +9,36 @@ import {
 } from "../../utils/productImage";
 
 const ProductCard = ({ product }) => {
-  const [isLiked, setIsLiked] = useState(false);
+  const navigate = useNavigate();
   const { addToCart } = useCartStore();
   const toast = useToastStore();
 
+  const hasVariants =
+    Array.isArray(product?.variants) && product.variants.length > 0;
+  const isOutOfStock =
+    product?.stockQuantity !== undefined &&
+    product?.stockQuantity !== null &&
+    Number(product.stockQuantity) <= 0;
+
   const handleAddToCart = async (e) => {
     e.preventDefault();
+    e.stopPropagation();
+
+    if (hasVariants) {
+      navigate(`/products/${product.id}`);
+      return;
+    }
+
+    if (isOutOfStock) {
+      toast.error("Sản phẩm hiện đã hết hàng");
+      return;
+    }
+
     try {
       await addToCart(product.id, 1);
       toast.success("Đã thêm vào giỏ hàng!");
     } catch (error) {
-      toast.error("Không thể thêm vào giỏ hàng");
+      toast.error(error?.message || "Không thể thêm vào giỏ hàng");
     }
   };
 
@@ -45,19 +63,6 @@ const ProductCard = ({ product }) => {
             className="h-full w-full object-cover"
           />
 
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              setIsLiked(!isLiked);
-            }}
-            className="glass-card absolute right-3 top-3 rounded-full p-2 transition-transform hover:scale-110"
-          >
-            <Heart
-              className={`h-5 w-5 ${isLiked ? "fill-red-500 text-red-500" : "text-slate-500"
-                }`}
-            />
-          </button>
-
           {product.badge && (
             <div className="glass-badge absolute left-3 top-3 text-coffee-800">
               {product.badge}
@@ -74,8 +79,8 @@ const ProductCard = ({ product }) => {
             {product.description}
           </p>
 
-          <div className="flex items-center justify-between gap-4">
-            <div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-xl font-bold text-coffee-700">
                 {formatPrice(product.price)}
               </p>
@@ -87,12 +92,40 @@ const ProductCard = ({ product }) => {
             </div>
 
             <motion.button
+              type="button"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={handleAddToCart}
-              className="glass-button rounded-2xl p-3 text-white"
+              title={
+                hasVariants
+                  ? "Chọn phân loại sản phẩm"
+                  : isOutOfStock
+                    ? "Hết hàng"
+                    : "Thêm vào giỏ hàng"
+              }
+              aria-label={
+                hasVariants
+                  ? "Chọn phân loại sản phẩm"
+                  : isOutOfStock
+                    ? "Hết hàng"
+                    : "Thêm vào giỏ hàng"
+              }
+              className={`glass-button flex shrink-0 items-center gap-1.5 rounded-2xl text-white ${
+                hasVariants
+                  ? "px-3 py-2.5 text-xs font-semibold"
+                  : isOutOfStock
+                    ? "cursor-not-allowed p-3 opacity-50"
+                    : "p-3"
+              }`}
             >
-              <ShoppingCart className="h-5 w-5" />
+              {hasVariants ? (
+                <>
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span>Chọn phân loại</span>
+                </>
+              ) : (
+                <ShoppingCart className="h-5 w-5" />
+              )}
             </motion.button>
           </div>
         </div>

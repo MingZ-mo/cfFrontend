@@ -15,8 +15,10 @@ import { ContactSection } from "../../components/customer/sections";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import useToastStore from "../../stores/useToastStore";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const ContactPage = () => {
+  useDocumentTitle("Liên hệ");
   const toast = useToastStore();
   const [formData, setFormData] = useState({
     name: "",

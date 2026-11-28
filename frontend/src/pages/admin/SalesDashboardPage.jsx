@@ -85,8 +85,6 @@ const SalesDashboardPage = () => {
       setOrdersData(ordersData);
       setProductsData(productsData);
 
-      // Calculate stats
-      // console.log("Orders Data:", ordersData); // Debug log
       const totalRevenue = ordersData
         .filter(
           (o) => o.status === "COMPLETED" || o.payment_status === "COMPLETED",

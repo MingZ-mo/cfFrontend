@@ -7,8 +7,10 @@ import Input from "../../components/ui/Input";
 import Button from "../../components/ui/Button";
 import { employeeAPI } from "../../services";
 import { getEnterpriseLandingPath } from "../../utils/employeeAccess";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const LoginPage = () => {
+  useDocumentTitle("Đăng nhập");
   const navigate = useNavigate();
   const location = useLocation();
   const { login, isLoading } = useAuthStore();

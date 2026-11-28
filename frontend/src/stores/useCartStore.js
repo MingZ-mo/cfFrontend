@@ -68,8 +68,6 @@ const useCartStore = create((set, get) => ({
     try {
       const response = await cartAPI.getCart();
 
-      // console.log("Cart response:", response); // Debug log
-
       // Handle different response structures
       const cartData = response.data || response;
       const rawItems = cartData.items || cartData.cartItems || [];

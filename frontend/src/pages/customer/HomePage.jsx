@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { productAPI, couponAPI } from "../../services";
+import { getAccessToken } from "../../utils/authSession";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 import {
   HeroSection,
   FeaturesSection,
@@ -14,6 +16,7 @@ import {
 } from "../../components/customer/sections";
 
 const HomePage = () => {
+  useDocumentTitle("Trang chủ");
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [promotionProducts, setPromotionProducts] = useState([]);
   const [activeCoupons, setActiveCoupons] = useState([]);
@@ -22,9 +25,14 @@ const HomePage = () => {
   useEffect(() => {
     const fetchHomeData = async () => {
       try {
+        const hasToken = Boolean(getAccessToken());
         const [productsRes, couponsRes] = await Promise.all([
           productAPI.getAllProducts(1, 8, true),
-          couponAPI.getAllCoupons().catch(() => ({ data: [] })),
+          hasToken
+            ? couponAPI
+                .getAllCoupons({ skipAuthRedirect: true })
+                .catch(() => ({ data: [] }))
+            : Promise.resolve({ data: [] }),
         ]);
 
         const products = (productsRes.data || []).filter(

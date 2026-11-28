@@ -4,6 +4,7 @@ import { Store, ChevronRight, Truck, PackageOpen, ShieldCheck } from "lucide-rea
 import { orderAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
 import SkeletonLoader from "../../components/ui/SkeletonLoader";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency } from "../../utils/formatDate";
 import {
   handleProductImageError,
@@ -63,6 +64,7 @@ const TABS = [
 ];
 
 const OrderHistoryPage = () => {
+  useDocumentTitle("Đơn hàng của tôi");
   const toast = useToastStore();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
@@ -196,7 +198,7 @@ const OrderHistoryPage = () => {
                         <Store className="h-4 w-4 sm:h-5 sm:w-5" />
                       </div>
                       <span className="text-sm font-bold tracking-tight text-gray-800 sm:text-lg">
-                        Coffee Bot
+                        CoffeeBot
                       </span>
                       <Link
                         to="/products"
