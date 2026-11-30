@@ -1,10 +1,6 @@
 import axiosInstance from "./axiosConfig";
 
 const attendanceAPI = {
-  getMyAttendance: async (params = {}) => {
-    return await axiosInstance.get("/attendance/me", { params });
-  },
-
   checkIn: async () => {
     return await axiosInstance.post("/attendance/check-in");
   },

@@ -100,11 +100,9 @@ const Navbar = () => {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
     setIsUserMenuOpen(false);
-    localStorage.clear();
-    navigate("/");
+    await logout();
   };
 
   const cartBadgeText = totalItems > 99 ? "99+" : totalItems;

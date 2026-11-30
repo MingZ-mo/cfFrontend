@@ -25,23 +25,27 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
-import { orderAPI, productAPI, userAPI } from "../../services";
+import { dashboardAPI } from "../../services";
 import Button from "../../components/ui/Button";
 import { exportToCsv } from "../../utils/exportCSV";
 import useToastStore from "../../stores/useToastStore";
 import { formatCurrency, formatDate } from "../../utils/formatDate";
+import {
+  buildContinuousDailySeries,
+  getMonthStartLocalISO,
+  getTodayLocalISO,
+  unwrapDashboardPayload,
+} from "../../utils/dashboardHelpers";
 
 const COLORS = ["#8B4513", "#D2691E", "#CD853F", "#DEB887", "#F5DEB3"];
 
 const AdminAnalyticsPage = () => {
   const toast = useToastStore();
   const [isLoading, setIsLoading] = useState(true);
-  const today = new Date();
-  const defaultTo = today.toISOString().slice(0, 10);
-  const defaultFrom = new Date(today.getFullYear(), today.getMonth(), 1)
-    .toISOString()
-    .slice(0, 10);
-  const [dateRange, setDateRange] = useState({ from: defaultFrom, to: defaultTo });
+  const [dateRange, setDateRange] = useState({
+    from: getMonthStartLocalISO(),
+    to: getTodayLocalISO(),
+  });
   const [revenueData, setRevenueData] = useState([]);
   const [topProducts, setTopProducts] = useState([]);
   const [categoryDistribution, setCategoryDistribution] = useState([]);
@@ -63,152 +67,75 @@ const AdminAnalyticsPage = () => {
   });
 
   useEffect(() => {
+    const fetchAnalyticsData = async () => {
+      if (!dateRange.from || !dateRange.to || dateRange.from > dateRange.to) {
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const [salesRes, topProductsRes] = await Promise.all([
+          dashboardAPI.getSalesStats(dateRange),
+          dashboardAPI.getTopProducts({ ...dateRange, limit: 5 }),
+        ]);
+
+        const sales = unwrapDashboardPayload(salesRes);
+        const topList = Array.isArray(topProductsRes?.data)
+          ? topProductsRes.data
+          : [];
+
+        const dailySeries = buildContinuousDailySeries(
+          dateRange.from,
+          dateRange.to,
+          sales.revenueByDay,
+        ).map((bucket) => ({
+          date: bucket.label,
+          revenue: bucket.revenue / 1000000,
+          orders: bucket.orders,
+        }));
+
+        setRevenueData(dailySeries);
+
+        setTopProducts(
+          topList.map((item) => ({
+            name: item.name || "Unknown",
+            sales: Number(item.totalSold || 0),
+            revenue: Number(item.totalRevenue || 0) / 1000,
+          })),
+        );
+
+        setCategoryDistribution(
+          Array.isArray(sales.categoryDistribution)
+            ? sales.categoryDistribution
+            : [],
+        );
+
+        setStats({
+          totalRevenue: Number(sales.grossOrderValue || 0),
+          paidRevenue: Number(sales.paidRevenue ?? sales.totalRevenue ?? 0),
+          pendingRevenue: Number(sales.pendingRevenue || 0),
+          cancelledRevenue: Number(sales.cancelledRevenue || 0),
+          totalOrders: Number(sales.allOrders ?? sales.totalOrders ?? 0),
+          completedOrders: Number(sales.completedOrders || 0),
+          pendingOrders: Number(sales.pendingOrders || 0),
+          cancelledOrders: Number(sales.cancelledOrders || 0),
+          totalCustomers: Number(sales.totalCustomers || 0),
+          averageOrderValue: Number(sales.averageOrderValue || 0),
+          conversionRate: Number(sales.conversionRate || 0),
+          growthRate: Number(sales.revenueGrowth || 0),
+          estimatedProfit: Number(sales.estimatedProfit || 0),
+          totalCOGS: Number(sales.totalCOGS || 0),
+        });
+      } catch (error) {
+        console.error("Error fetching analytics data:", error);
+        toast.error("Không thể tải dữ liệu phân tích");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
     fetchAnalyticsData();
-  }, [dateRange.from, dateRange.to]);
-
-  const fetchAnalyticsData = async () => {
-    setIsLoading(true);
-    try {
-      const [ordersRes, productsRes, usersRes] = await Promise.all([
-        orderAPI.getAllOrders(1, 500).catch(() => ({ data: [] })),
-        productAPI.getAllProducts().catch(() => ({ data: [] })),
-        userAPI.getAllUsers({ page: 1, limit: 500 }).catch(() => ({ data: [] })),
-      ]);
-
-      const orders = ordersRes.data || [];
-      const products = productsRes.data || [];
-      const users = usersRes.data || usersRes.users || [];
-      const start = new Date(`${dateRange.from}T00:00:00`);
-      const end = new Date(`${dateRange.to}T23:59:59`);
-      const totalBucketDays = Math.max(
-        1,
-        Math.ceil((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1,
-      );
-
-      const buckets = Array.from({ length: totalBucketDays }, (_, idx) => {
-        const date = new Date(start);
-        date.setDate(start.getDate() + idx);
-        return {
-          label: date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }),
-          key: date.toISOString().slice(0, 10),
-        };
-      });
-
-      const ordersInRange = orders.filter((order) => {
-        const date = new Date(order.orderDate || order.order_date || order.createdAt);
-        return !Number.isNaN(date.getTime()) && date >= start && date <= end;
-      });
-
-      setRevenueData(
-        buckets.map((bucket) => {
-          const bucketOrders = ordersInRange.filter((order) => {
-            const date = new Date(order.orderDate || order.order_date || order.createdAt);
-            return date.toISOString().slice(0, 10) === bucket.key;
-          });
-          const dayRevenue = bucketOrders
-            .filter((order) => order.status === "COMPLETED" || order.status === "completed")
-            .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
-          return {
-            date: bucket.label,
-            revenue: dayRevenue / 1000000,
-            orders: bucketOrders.length,
-          };
-        }),
-      );
-
-      const productSales = {};
-      ordersInRange.forEach((order) => {
-        (order.items || []).forEach((item) => {
-          const productId = item.productId || item.product_id || item.productid;
-          if (!productSales[productId]) {
-            productSales[productId] = { productId, quantity: 0, revenue: 0 };
-          }
-          productSales[productId].quantity += item.quantity || 0;
-          productSales[productId].revenue += (item.quantity || 0) * (item.unitPrice || 0);
-        });
-      });
-
-      setTopProducts(
-        Object.values(productSales)
-          .sort((a, b) => b.revenue - a.revenue)
-          .slice(0, 5)
-          .map((item) => {
-            const product = products.find((p) => p.id === item.productId);
-            return {
-              name: product?.name || "Unknown",
-              sales: item.quantity,
-              revenue: item.revenue / 1000,
-            };
-          }),
-      );
-
-      const categoryCounts = {};
-      products.forEach((product) => {
-        const categoryId = product.categoryId;
-        categoryCounts[categoryId] = (categoryCounts[categoryId] || 0) + 1;
-      });
-      setCategoryDistribution(
-        Object.entries(categoryCounts).map(([id, count]) => ({
-          name: `Danh mục ${id}`,
-          value: count,
-        })),
-      );
-
-      const totalRevenue = ordersInRange.reduce(
-        (sum, order) => sum + Number(order.totalAmount || 0),
-        0,
-      );
-      const paidRevenue = ordersInRange
-        .filter((o) => o.status === "COMPLETED" || o.status === "completed")
-        .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
-      const pendingRevenue = ordersInRange
-        .filter((o) => o.status === "PENDING" || o.status === "pending")
-        .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
-      const cancelledRevenue = ordersInRange
-        .filter((o) => o.status === "CANCELLED" || o.status === "cancelled")
-        .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
-      const totalOrders = ordersInRange.length;
-      const completedOrders = ordersInRange.filter((o) => o.status === "COMPLETED" || o.status === "completed").length;
-      const pendingOrders = ordersInRange.filter((o) => o.status === "PENDING" || o.status === "pending").length;
-      const cancelledOrders = ordersInRange.filter((o) => o.status === "CANCELLED" || o.status === "cancelled").length;
-      const totalCustomers = users.filter((u) => (u.roleCode || u.roleName || "").toLowerCase() === "user").length;
-      const averageOrderValue = totalOrders > 0 ? paidRevenue / totalOrders : 0;
-      const conversionRate = totalCustomers > 0 ? (totalOrders / totalCustomers) * 100 : 0;
-
-      let totalCOGS = 0;
-      ordersInRange
-        .filter((o) => o.status === "COMPLETED" || o.status === "completed")
-        .forEach((order) => {
-          (order.items || []).forEach((item) => {
-            const productId = item.productId || item.product_id || item.productid;
-            const product = products.find((p) => p.id === productId);
-            totalCOGS += Number(product?.costPrice || product?.cost_price || 0) * (item.quantity || 0);
-          });
-        });
-
-      setStats({
-        totalRevenue,
-        paidRevenue,
-        pendingRevenue,
-        cancelledRevenue,
-        totalOrders,
-        completedOrders,
-        pendingOrders,
-        cancelledOrders,
-        totalCustomers,
-        averageOrderValue,
-        conversionRate,
-        growthRate: 12.5,
-        estimatedProfit: paidRevenue - totalCOGS,
-        totalCOGS,
-      });
-    } catch (error) {
-      console.error("Error fetching analytics data:", error);
-      toast.error("Không thể tải dữ liệu phân tích");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  }, [dateRange, toast]);
 
   const handleExportReport = () => {
     exportToCsv(
@@ -227,7 +154,7 @@ const AdminAnalyticsPage = () => {
     1,
     Math.ceil(
       (new Date(`${dateRange.to}T23:59:59`).getTime() - new Date(`${dateRange.from}T00:00:00`).getTime()) /
-        (24 * 60 * 60 * 1000),
+      (24 * 60 * 60 * 1000),
     ) + 1,
   );
 
@@ -258,7 +185,14 @@ const AdminAnalyticsPage = () => {
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "Doanh Thu Đã Thanh Toán", value: formatCurrency(stats.paidRevenue), icon: DollarSign, color: "bg-green-500", sub: `+${stats.growthRate}%` },
+          {
+            label: "Doanh Thu Đã Thanh Toán",
+            value: formatCurrency(stats.paidRevenue),
+            icon: DollarSign,
+            color: "bg-green-500",
+            sub: `${stats.growthRate >= 0 ? "+" : ""}${stats.growthRate}%`,
+            subPositive: stats.growthRate >= 0,
+          },
           { label: "Tổng Đơn Hàng", value: stats.totalOrders.toLocaleString("vi-VN"), icon: ShoppingCart, color: "bg-blue-500" },
           { label: "Khách Hàng", value: stats.totalCustomers.toLocaleString("vi-VN"), icon: Users, color: "bg-purple-500" },
           { label: "Giá Trị TB/Đơn", value: formatCurrency(stats.averageOrderValue), icon: Star, color: "bg-orange-500" },
@@ -276,7 +210,15 @@ const AdminAnalyticsPage = () => {
                 <div className={`rounded-lg p-3 ${card.color}`}>
                   <Icon className="h-6 w-6 text-white" />
                 </div>
-                {card.sub && <div className="text-sm font-medium text-green-600">{card.sub}</div>}
+                {card.sub && (
+                  <div
+                    className={`text-sm font-medium ${
+                      card.subPositive ? "text-green-600" : "text-red-600"
+                    }`}
+                  >
+                    {card.sub}
+                  </div>
+                )}
               </div>
               <h3 className="mb-1 text-sm font-medium text-gray-600">{card.label}</h3>
               <p className="text-3xl font-bold text-gray-900">{card.value}</p>
@@ -409,8 +351,17 @@ const AdminAnalyticsPage = () => {
             </div>
             <h3 className="text-lg font-semibold text-gray-900">Tăng Trưởng</h3>
           </div>
-          <p className="text-4xl font-bold text-green-600">
-            +{stats.growthRate.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
+          <p
+            className={`text-4xl font-bold ${
+              stats.growthRate >= 0 ? "text-green-600" : "text-red-600"
+            }`}
+          >
+            {stats.growthRate >= 0 ? "+" : ""}
+            {stats.growthRate.toLocaleString("vi-VN", {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            })}
+            %
           </p>
           <p className="mt-2 text-sm text-gray-600">So với kỳ trước</p>
         </div>

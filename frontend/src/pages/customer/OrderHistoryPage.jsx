@@ -18,28 +18,13 @@ import {
   resolveProductImageSrc,
 } from "../../utils/productImage";
 
-const getVnpayPaidOrderIds = () => {
-  try {
-    const raw = JSON.parse(sessionStorage.getItem("vnpay_paid_orders") || "[]");
-    return Array.isArray(raw) ? raw.map(Number) : [];
-  } catch {
-    return [];
-  }
-};
-
-const getLogicalStatus = (orderStatus, orderId, vnpayPaidIds) => {
+const getLogicalStatus = (orderStatus) => {
   const normalizedStatus = String(orderStatus || "").toUpperCase();
-  const orderIdNum = Number(orderId);
 
   if (normalizedStatus === "COMPLETED") return "COMPLETED";
   if (normalizedStatus === "CANCELLED") return "CANCELLED";
   if (normalizedStatus === "SHIPPING") return "SHIPPING";
   if (normalizedStatus === "PAID") return "PAID";
-
-  // PENDING + đã thanh toán VNPay → trạng thái riêng "PAID"
-  if (normalizedStatus === "PENDING" && vnpayPaidIds.includes(orderIdNum)) {
-    return "PAID";
-  }
 
   return "PENDING";
 };
@@ -89,20 +74,18 @@ const OrderHistoryPage = () => {
   const toast = useToastStore();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
-  const [vnpayPaidIds, setVnpayPaidIds] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("ALL");
 
   useEffect(() => {
-    setVnpayPaidIds(getVnpayPaidOrderIds());
-
     const fetchOrders = async () => {
       setIsLoading(true);
       try {
-        const response = await orderAPI.getUserOrders();
+        const response = await orderAPI.getUserOrders(1, 50);
         const ordersList = response.data || response.orders || [];
 
-        if (ordersList.length > 0) {
+        const missingItems = ordersList.some((order) => !Array.isArray(order.items));
+        if (ordersList.length > 0 && missingItems) {
           const detailResults = await Promise.allSettled(
             ordersList.map((order) => orderAPI.getOrderById(order.id)),
           );
@@ -119,7 +102,7 @@ const OrderHistoryPage = () => {
 
           setOrders(detailedOrders);
         } else {
-          setOrders([]);
+          setOrders(ordersList);
         }
       } catch (error) {
         console.error("Fetch orders error:", error);
@@ -135,15 +118,11 @@ const OrderHistoryPage = () => {
 
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
-      const logicalStatus = getLogicalStatus(
-        order.status,
-        order.id,
-        vnpayPaidIds,
-      );
+      const logicalStatus = getLogicalStatus(order.status);
       if (activeTab === "ALL") return true;
       return logicalStatus === activeTab;
     });
-  }, [orders, activeTab, vnpayPaidIds]);
+  }, [orders, activeTab]);
 
   if (isLoading) {
     return (
@@ -223,13 +202,10 @@ const OrderHistoryPage = () => {
         ) : (
           <div className="space-y-5">
             {filteredOrders.map((order) => {
-              const logicalStatus = getLogicalStatus(
-                order.status,
-                order.id,
-                vnpayPaidIds,
-              );
+              const logicalStatus = getLogicalStatus(order.status);
               const orderItems = order.items || [];
-              const isVnpayConfirmed = vnpayPaidIds.includes(Number(order.id));
+              const isVnpayOrder =
+                String(order.paymentMethodCode || "").toUpperCase() === "VNPAY";
 
               return (
                 <article
@@ -252,7 +228,7 @@ const OrderHistoryPage = () => {
                         <span>Xem cửa hàng</span>
                         <ChevronRight className="h-3 w-3" />
                       </Link>
-                      {isVnpayConfirmed && (
+                      {isVnpayOrder && (
                         <span className="rounded-full bg-[#8B4A24]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#8B4A24]">
                           VNPay
                         </span>

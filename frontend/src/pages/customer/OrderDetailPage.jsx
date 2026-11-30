@@ -21,16 +21,7 @@ import {
   resolveProductImageSrc,
 } from "../../utils/productImage";
 
-const getVnpayPaidOrderIds = () => {
-  try {
-    const raw = JSON.parse(sessionStorage.getItem("vnpay_paid_orders") || "[]");
-    return Array.isArray(raw) ? raw.map(Number) : [];
-  } catch {
-    return [];
-  }
-};
-
-const getDisplayConfig = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => {
+const getDisplayConfig = (orderStatus, paymentStatus) => {
   const normalizedOrderStatus = String(orderStatus || "").toUpperCase();
   const normalizedPaymentStatus = String(paymentStatus || "").toUpperCase();
 
@@ -66,9 +57,7 @@ const getDisplayConfig = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => 
 
   if (
     normalizedOrderStatus === "PAID" ||
-    normalizedPaymentStatus === "SUCCESS" ||
-    (normalizedOrderStatus === "PENDING" &&
-      vnpayPaidIds.includes(Number(orderId)))
+    normalizedPaymentStatus === "SUCCESS"
   ) {
     return {
       label: "Thanh toán thành công",
@@ -86,16 +75,14 @@ const getDisplayConfig = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => 
   };
 };
 
-const getTimeline = (orderId, orderStatus, paymentStatus, vnpayPaidIds) => {
+const getTimeline = (orderStatus, paymentStatus) => {
   const normalizedOrderStatus = String(orderStatus || "").toUpperCase();
   const normalizedPaymentStatus = String(paymentStatus || "").toUpperCase();
-  const orderIdNum = Number(orderId);
 
   const isSuccess =
     normalizedPaymentStatus === "SUCCESS" ||
     normalizedOrderStatus === "PAID" ||
-    normalizedOrderStatus === "COMPLETED" ||
-    (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(orderIdNum));
+    normalizedOrderStatus === "COMPLETED";
 
   const isCancelled =
     normalizedPaymentStatus === "FAILED" ||
@@ -136,7 +123,6 @@ const OrderDetailPage = () => {
 
   const [order, setOrder] = useState(null);
   const [payment, setPayment] = useState(null);
-  const [vnpayPaidIds, setVnpayPaidIds] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -163,8 +149,6 @@ const OrderDetailPage = () => {
   };
 
   useEffect(() => {
-    setVnpayPaidIds(getVnpayPaidOrderIds());
-
     const fetchOrderDetail = async () => {
       setIsLoading(true);
       try {
@@ -245,20 +229,10 @@ const OrderDetailPage = () => {
   if (!order) return null;
 
   const orderId = order.id ?? parseInt(id, 10);
-  const paymentStatus = payment?.status ?? null;
-  const displayConfig = getDisplayConfig(
-    orderId,
-    order.status,
-    paymentStatus,
-    vnpayPaidIds,
-  );
+  const paymentStatus = payment?.status ?? order?.paymentStatus ?? null;
+  const displayConfig = getDisplayConfig(order.status, paymentStatus);
   const DisplayIcon = displayConfig.icon;
-  const timeline = getTimeline(
-    orderId,
-    order.status,
-    paymentStatus,
-    vnpayPaidIds,
-  );
+  const timeline = getTimeline(order.status, paymentStatus);
 
   const normalizedOrderStatus = String(order.status || "").toUpperCase();
   const normalizedPaymentStatus = String(paymentStatus || "").toUpperCase();
@@ -266,8 +240,7 @@ const OrderDetailPage = () => {
   const isSuccess =
     normalizedPaymentStatus === "SUCCESS" ||
     normalizedOrderStatus === "PAID" ||
-    normalizedOrderStatus === "COMPLETED" ||
-    (normalizedOrderStatus === "PENDING" && vnpayPaidIds.includes(orderId));
+    normalizedOrderStatus === "COMPLETED";
 
   const isCancelled =
     normalizedPaymentStatus === "FAILED" ||
@@ -278,7 +251,7 @@ const OrderDetailPage = () => {
   const isVnpay =
     payment?.paymentMethod?.code === "VNPAY" ||
     payment?.ewalletDetails?.provider === "VNPAY" ||
-    vnpayPaidIds.includes(orderId);
+    String(order?.paymentMethodCode || "").toUpperCase() === "VNPAY";
 
   return (
     <div className="min-h-screen pb-16 pt-2 md:pb-24 md:pt-4">

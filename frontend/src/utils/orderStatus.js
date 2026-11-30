@@ -3,6 +3,7 @@ import { Clock, Truck, CheckCircle, XCircle, Package } from "lucide-react";
 // Danh sách trạng thái order hợp lệ mà backend hỗ trợ cho user
 const VALID_STATUSES = {
   PENDING: "PENDING",
+  PAID: "PAID",
   SHIPPING: "SHIPPING",
   COMPLETED: "COMPLETED",
   CANCELLED: "CANCELLED",
@@ -16,6 +17,13 @@ const STATUS_CONFIGS = {
     color: "text-yellow-600",
     bg: "bg-yellow-50",
     description: "Đơn hàng đang chờ xác nhận từ hệ thống",
+  },
+  PAID: {
+    label: "Đã thanh toán",
+    icon: CheckCircle,
+    color: "text-emerald-600",
+    bg: "bg-emerald-50",
+    description: "Đơn hàng đã thanh toán, chờ chuẩn bị giao hàng",
   },
   SHIPPING: {
     label: "Đang giao hàng",
@@ -89,6 +97,7 @@ export const getOrderTimeline = (status) => {
   // Flow đơn hàng bình thường
   const allSteps = [
     { key: VALID_STATUSES.PENDING, label: "Chờ xử lý" },
+    { key: VALID_STATUSES.PAID, label: "Đã thanh toán" },
     { key: VALID_STATUSES.SHIPPING, label: "Đang giao hàng" },
     { key: VALID_STATUSES.COMPLETED, label: "Hoàn tất" },
   ];

@@ -12,6 +12,7 @@ const ForgotPasswordPage = () => {
   const toast = useToastStore();
   const [username, setUsername] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [submittedMessage, setSubmittedMessage] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,10 +28,11 @@ const ForgotPasswordPage = () => {
     try {
       const response = await authAPI.forgotPassword(trimmedUsername);
       const payload = response?.data || response;
-
-      toast.success(
-        payload?.message || "Yêu cầu đặt lại mật khẩu đã được gửi",
-      );
+      const msg =
+        payload?.message ||
+        "Nếu tài khoản tồn tại, liên kết đặt lại mật khẩu đã được gửi qua email.";
+      setSubmittedMessage(msg);
+      toast.success(msg);
     } catch (error) {
       toast.error(error?.message || "Không thể gửi yêu cầu đặt lại mật khẩu");
     } finally {
@@ -59,6 +61,12 @@ const ForgotPasswordPage = () => {
             Nhập email hoặc username để nhận hướng dẫn đặt lại mật khẩu
           </p>
         </div>
+
+        {submittedMessage && (
+          <div className="mb-4 rounded-2xl border border-[#2F6B48]/25 bg-[#2F6B48]/[0.08] p-4 text-sm text-[#2F6B48]">
+            {submittedMessage}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input

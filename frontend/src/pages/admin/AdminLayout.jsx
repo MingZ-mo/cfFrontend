@@ -92,7 +92,7 @@ const AdminLayout = () => {
         }
       }
     };
- 
+
     fetchEmployeeProfile();
 
     return () => {
@@ -344,11 +344,10 @@ const AdminLayout = () => {
                           <Link
                             key={item.path}
                             to={item.path}
-                            className={`flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-all ${
-                              isActive
-                                ? "bg-white/78 text-coffee-900 shadow-[0_14px_34px_rgba(44,24,14,0.28)]"
-                                : "text-stone-700 hover:bg-white/26 hover:text-coffee-900"
-                            }`}
+                            className={`flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-all ${isActive
+                              ? "bg-white/78 text-coffee-900 shadow-[0_14px_34px_rgba(44,24,14,0.28)]"
+                              : "text-stone-700 hover:bg-white/26 hover:text-coffee-900"
+                              }`}
                           >
                             <item.icon className="h-4 w-4" />
                             <span>{item.label}</span>

@@ -28,9 +28,16 @@ import {
   Legend,
   Cell,
 } from "recharts";
-import { orderAPI, productAPI } from "../../services";
+import { dashboardAPI } from "../../services";
 import useToastStore from "../../stores/useToastStore";
 import { formatDate, formatCurrency } from "../../utils/formatDate";
+import { escapeHtml, sanitizeCsvCell } from "../../utils/sanitize";
+import {
+  buildContinuousDailySeries,
+  getDaysAgoLocalISO,
+  getTodayLocalISO,
+  unwrapDashboardPayload,
+} from "../../utils/dashboardHelpers";
 
 const SalesDashboardPage = () => {
   const toast = useToastStore();
@@ -49,8 +56,11 @@ const SalesDashboardPage = () => {
     Math.floor(today.getMonth() / 3) + 1,
   );
   const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [ordersData, setOrdersData] = useState([]);
-  const [productsData, setProductsData] = useState([]);
+  const [reportMetrics, setReportMetrics] = useState({
+    rows: [],
+    summary: { totalQuantity: 0, totalRevenue: 0, totalProfit: 0 },
+    missingCost: false,
+  });
   const [recentOrders, setRecentOrders] = useState([]);
   const [topProducts, setTopProducts] = useState([]);
   const [salesData, setSalesData] = useState([]);
@@ -68,86 +78,53 @@ const SalesDashboardPage = () => {
   const fetchDashboardData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersRes, productsRes] = await Promise.all([
-        orderAPI.getAllOrders(1, 500).catch(() => ({ data: [] })),
-        productAPI.getAllProducts().catch(() => ({ data: [] })),
-      ]);
+      const todayISO = getTodayLocalISO();
+      const weekAgoISO = getDaysAgoLocalISO(6);
+      const monthAgoISO = getDaysAgoLocalISO(29);
 
-      // Normalize data
-      const ordersData = Array.isArray(ordersRes.data)
-        ? ordersRes.data
-        : ordersRes.data?.orders || [];
+      const [salesAllRes, sales7dRes, orderStatsRes, topProductsRes] =
+        await Promise.all([
+          dashboardAPI
+            .getSalesStats({ from: "2020-01-01", to: todayISO })
+            .catch(() => null),
+          dashboardAPI
+            .getSalesStats({ from: weekAgoISO, to: todayISO })
+            .catch(() => null),
+          dashboardAPI.getOrderStats(5).catch(() => null),
+          dashboardAPI
+            .getTopProducts({ from: monthAgoISO, to: todayISO, limit: 5 })
+            .catch(() => null),
+        ]);
 
-      const productsData = Array.isArray(productsRes.data)
-        ? productsRes.data
-        : productsRes.data?.products || [];
-
-      setOrdersData(ordersData);
-      setProductsData(productsData);
-
-      const totalRevenue = ordersData
-        .filter(
-          (o) => o.status === "COMPLETED" || o.payment_status === "COMPLETED",
-        )
-        .reduce(
-          (sum, order) => sum + Number(order.total || order.totalAmount || 0),
-          0,
-        );
-
-      const completedOrders = ordersData.filter(
-        (o) => o.status === "COMPLETED" || o.orderStatus === "COMPLETED",
-      ).length;
-
-      const pendingOrders = ordersData.filter(
-        (o) =>
-          o.status === "PENDING" ||
-          o.orderStatus === "PENDING" ||
-          o.status === "PROCESSING" ||
-          o.orderStatus === "PROCESSING",
-      ).length;
+      const salesAll = unwrapDashboardPayload(salesAllRes);
+      const sales7d = unwrapDashboardPayload(sales7dRes);
+      const orderStats = unwrapDashboardPayload(orderStatsRes);
+      const byStatus = orderStats.byStatus || {};
+      const topList = Array.isArray(topProductsRes?.data)
+        ? topProductsRes.data
+        : [];
 
       setStats({
-        totalRevenue,
-        totalOrders: ordersData.length,
-        completedOrders,
-        pendingOrders,
+        totalRevenue: Number(salesAll.paidRevenue ?? salesAll.totalRevenue ?? 0),
+        totalOrders: Number(orderStats.total || 0),
+        completedOrders: Number(byStatus.COMPLETED || 0),
+        pendingOrders: Number(byStatus.PENDING || 0),
       });
 
-      setRecentOrders(ordersData.slice(0, 5));
+      setRecentOrders(
+        Array.isArray(orderStats.recentOrders) ? orderStats.recentOrders : [],
+      );
 
-      // Calculate sales data for last 7 days
-      const last7Days = [];
-      for (let i = 6; i >= 0; i--) {
-        const date = new Date();
-        date.setDate(date.getDate() - i);
-        const dateStr = formatDate(date, "yyyy-MM-dd");
-
-        const dayRevenue = ordersData
-          .filter((order) => {
-            const orderDate = formatDate(
-              new Date(order.orderDate),
-              "yyyy-MM-dd",
-            );
-            return (
-              orderDate === dateStr &&
-              (order.status === "COMPLETED" ||
-                order.payment_status === "COMPLETED")
-            );
-          })
-          .reduce(
-            (sum, order) => sum + Number(order.total || order.totalAmount || 0),
-            0,
-          );
-
-        last7Days.push({
-          date: formatDate(date, "dd/MM"),
-          revenue: dayRevenue,
-        });
-      }
-      setSalesData(last7Days);
-
-      // Top products (mock data - replace with real API)
-      setTopProducts(productsData.slice(0, 5));
+      const dailySeries = buildContinuousDailySeries(
+        weekAgoISO,
+        todayISO,
+        sales7d.revenueByDay,
+      ).map((item) => ({
+        date: item.label,
+        revenue: item.revenue,
+      }));
+      setSalesData(dailySeries);
+      setTopProducts(topList);
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
       toast.error("Không thể tải dữ liệu dashboard");
@@ -160,155 +137,37 @@ const SalesDashboardPage = () => {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
-  const reportMetrics = useMemo(() => {
-    const buildRangeConfig = () => {
-      if (reportType === "month") {
-        const [yearStr, monthStr] = selectedMonth.split("-");
-        const year = Number(yearStr);
-        const monthIndex = Number(monthStr) - 1;
-        const start = new Date(year, monthIndex, 1);
-        const end = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
-        const totalDays = new Date(year, monthIndex + 1, 0).getDate();
-        const buckets = Array.from({ length: totalDays }, (_, idx) => {
-          const date = new Date(year, monthIndex, idx + 1);
-          return {
-            label: date.toLocaleDateString("vi-VN", {
-              day: "2-digit",
-              month: "2-digit",
-            }),
-            match: (d) =>
-              d.getDate() === date.getDate() &&
-              d.getMonth() === monthIndex &&
-              d.getFullYear() === year,
-          };
+  useEffect(() => {
+    let active = true;
+    const fetchSalesReport = async () => {
+      try {
+        const res = await dashboardAPI.getSalesReport({
+          type: reportType,
+          month: selectedMonth,
+          quarter: selectedQuarter,
+          year: selectedYear,
         });
-        return { start, end, buckets };
-      }
-
-      if (reportType === "quarter") {
-        const year = Number(selectedYear);
-        const startMonth = (Number(selectedQuarter) - 1) * 3;
-        const start = new Date(year, startMonth, 1);
-        const end = new Date(year, startMonth + 3, 0, 23, 59, 59, 999);
-        const buckets = Array.from({ length: 3 }, (_, idx) => {
-          const monthIndex = startMonth + idx;
-          return {
-            label: `Thg ${monthIndex + 1}`,
-            match: (d) =>
-              d.getMonth() === monthIndex && d.getFullYear() === year,
-          };
+        if (!active) return;
+        const payload = unwrapDashboardPayload(res);
+        setReportMetrics({
+          rows: Array.isArray(payload.rows) ? payload.rows : [],
+          summary: payload.summary || {
+            totalQuantity: 0,
+            totalRevenue: 0,
+            totalProfit: 0,
+          },
+          missingCost: Boolean(payload.missingCost),
         });
-        return { start, end, buckets };
+      } catch (error) {
+        console.error("Error fetching sales report:", error);
       }
-
-      const year = Number(selectedYear);
-      const start = new Date(year, 0, 1);
-      const end = new Date(year, 11, 31, 23, 59, 59, 999);
-      const buckets = Array.from({ length: 12 }, (_, idx) => ({
-        label: `Thg ${idx + 1}`,
-        match: (d) => d.getMonth() === idx && d.getFullYear() === year,
-      }));
-      return { start, end, buckets };
     };
 
-    const { start, end, buckets } = buildRangeConfig();
-    const ordersInRange = ordersData.filter((order) => {
-      const date = new Date(
-        order.orderDate || order.order_date || order.createdAt,
-      );
-      return !Number.isNaN(date.getTime()) && date >= start && date <= end;
-    });
-
-    const costMap = new Map(
-      (productsData || []).map((product) => [
-        product.id,
-        Number(
-          product.costPrice || product.cost_price || product.importPrice || 0,
-        ),
-      ]),
-    );
-
-    let missingCost = false;
-
-    const calcOrderMetrics = (order) => {
-      const items =
-        order.items ||
-        order.orderItems ||
-        order.details ||
-        order.order_details ||
-        [];
-      if (!Array.isArray(items) || items.length === 0) {
-        const quantity =
-          Number(
-            order.totalQuantity || order.total_items || order.quantity || 0,
-          ) || 0;
-        const revenue = Number(order.total || order.totalAmount || 0);
-        return { quantity, revenue, profit: revenue };
-      }
-
-      return items.reduce(
-        (acc, item) => {
-          const quantity = Number(item.quantity || item.qty || 0);
-          const unitPrice = Number(
-            item.unitPrice || item.unit_price || item.price || 0,
-          );
-          const productId = item.productId || item.product_id;
-          const costPrice = costMap.get(productId) || 0;
-          if (!costMap.get(productId)) missingCost = true;
-          const revenue = unitPrice * quantity;
-          const cost = costPrice * quantity;
-          acc.quantity += quantity;
-          acc.revenue += revenue;
-          acc.profit += revenue - cost;
-          return acc;
-        },
-        { quantity: 0, revenue: 0, profit: 0 },
-      );
+    fetchSalesReport();
+    return () => {
+      active = false;
     };
-
-    const rows = buckets.map((bucket) => {
-      const bucketOrders = ordersInRange.filter((order) => {
-        const date = new Date(
-          order.orderDate || order.order_date || order.createdAt,
-        );
-        return bucket.match(date);
-      });
-
-      const bucketMetrics = bucketOrders.reduce(
-        (acc, order) => {
-          const metrics = calcOrderMetrics(order);
-          acc.quantity += metrics.quantity;
-          acc.revenue += metrics.revenue;
-          acc.profit += metrics.profit;
-          return acc;
-        },
-        { quantity: 0, revenue: 0, profit: 0 },
-      );
-
-      return {
-        label: bucket.label,
-        ...bucketMetrics,
-      };
-    });
-
-    const summary = rows.reduce(
-      (acc, row) => ({
-        totalQuantity: acc.totalQuantity + row.quantity,
-        totalRevenue: acc.totalRevenue + row.revenue,
-        totalProfit: acc.totalProfit + row.profit,
-      }),
-      { totalQuantity: 0, totalRevenue: 0, totalProfit: 0 },
-    );
-
-    return { rows, summary, missingCost };
-  }, [
-    ordersData,
-    productsData,
-    reportType,
-    selectedMonth,
-    selectedQuarter,
-    selectedYear,
-  ]);
+  }, [reportType, selectedMonth, selectedQuarter, selectedYear]);
 
   // Calculate profit analysis metrics
   useEffect(() => {
@@ -343,16 +202,16 @@ const SalesDashboardPage = () => {
       const profitGrowth =
         chartData.length > 1
           ? ((chartData[chartData.length - 1].profit - chartData[0].profit) /
-              (chartData[0].profit || 1)) *
-            100
+            (chartData[0].profit || 1)) *
+          100
           : 0;
 
       // Find top month by profit
       const topMonth =
         chartData.length > 0
           ? chartData.reduce((max, item) =>
-              item.profit > max.profit ? item : max,
-            )
+            item.profit > max.profit ? item : max,
+          )
           : null;
 
       setProfitAnalysis({
@@ -398,20 +257,8 @@ const SalesDashboardPage = () => {
         Math.round(reportMetrics.summary.totalProfit),
       ]);
 
-      const escapeCell = (cell) => {
-        const value = String(cell ?? "");
-        if (
-          value.includes(",") ||
-          value.includes('"') ||
-          value.includes("\n")
-        ) {
-          return `"${value.replace(/\"/g, '""')}"`;
-        }
-        return value;
-      };
-
       const csvContent = [headers, ...rows]
-        .map((line) => line.map(escapeCell).join(","))
+        .map((line) => line.map(sanitizeCsvCell).join(","))
         .join("\n");
 
       const blob = new Blob([`\uFEFF${csvContent}`], {
@@ -439,7 +286,7 @@ const SalesDashboardPage = () => {
         .map(
           (row) => `
             <tr>
-              <td>${row.label}</td>
+              <td>${escapeHtml(row.label)}</td>
               <td style="text-align:right">${row.quantity.toLocaleString("vi-VN")}</td>
               <td style="text-align:right">${Math.round(row.revenue).toLocaleString("vi-VN")} d</td>
               <td style="text-align:right">${Math.round(row.profit).toLocaleString("vi-VN")} d</td>
@@ -454,6 +301,7 @@ const SalesDashboardPage = () => {
           : reportType === "quarter"
             ? `Quý ${selectedQuarter} - ${selectedYear}`
             : `Năm ${selectedYear}`;
+      const safePeriodText = escapeHtml(periodText);
 
       const printWindow = window.open("", "_blank");
       if (!printWindow) {
@@ -465,7 +313,7 @@ const SalesDashboardPage = () => {
         <html>
           <head>
             <meta charset="UTF-8" />
-            <title>Báo cáo xuất hàng ${periodText}</title>
+            <title>Báo cáo xuất hàng ${safePeriodText}</title>
             <style>
               body { font-family: Arial, sans-serif; padding: 24px; color: #111827; }
               h1 { margin: 0 0 8px; }
@@ -481,7 +329,7 @@ const SalesDashboardPage = () => {
           </head>
           <body>
             <h1>Báo cáo xuất hàng</h1>
-            <div class="meta">Kỳ báo cáo: ${periodText}</div>
+            <div class="meta">Kỳ báo cáo: ${safePeriodText}</div>
 
             <table>
               <thead>
@@ -517,11 +365,12 @@ const SalesDashboardPage = () => {
                 <div class="card-value">${Math.round(reportMetrics.summary.totalProfit).toLocaleString("vi-VN")} d</div>
               </div>
             </div>
-            <script>window.print();<\/script>
           </body>
         </html>
       `);
       printWindow.document.close();
+      printWindow.focus();
+      printWindow.print();
       toast.success("Đã mở mẫu in PDF");
     } catch (error) {
       console.error("Export PDF error:", error);
@@ -537,17 +386,19 @@ const SalesDashboardPage = () => {
   ]);
 
   const getStatusBadge = (status) => {
+    const normalized = String(status || "").toUpperCase();
     const statusMap = {
       PENDING: { icon: Clock, color: "text-yellow-600", bg: "bg-yellow-100" },
-      PROCESSING: { icon: Clock, color: "text-blue-600", bg: "bg-blue-100" },
-      DELIVERED: {
+      PAID: { icon: CheckCircle, color: "text-blue-600", bg: "bg-blue-100" },
+      SHIPPING: { icon: Clock, color: "text-purple-600", bg: "bg-purple-100" },
+      COMPLETED: {
         icon: CheckCircle,
         color: "text-green-600",
         bg: "bg-green-100",
       },
       CANCELLED: { icon: XCircle, color: "text-red-600", bg: "bg-red-100" },
     };
-    const config = statusMap[status] || statusMap.PENDING;
+    const config = statusMap[normalized] || statusMap.PENDING;
     const Icon = config.icon;
     return <Icon className={`w-5 h-5 ${config.color}`} />;
   };
@@ -808,27 +659,24 @@ const SalesDashboardPage = () => {
                 </p>
               </div>
               <div
-                className={`rounded-lg border p-4 ${
-                  profitAnalysis.metrics.profitGrowth >= 0
-                    ? "bg-gradient-to-br from-cyan-50 to-cyan-100 border-cyan-200"
-                    : "bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200"
-                }`}
+                className={`rounded-lg border p-4 ${profitAnalysis.metrics.profitGrowth >= 0
+                  ? "bg-gradient-to-br from-cyan-50 to-cyan-100 border-cyan-200"
+                  : "bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200"
+                  }`}
               >
                 <p
-                  className={`text-xs font-medium ${
-                    profitAnalysis.metrics.profitGrowth >= 0
-                      ? "text-cyan-700"
-                      : "text-orange-700"
-                  }`}
+                  className={`text-xs font-medium ${profitAnalysis.metrics.profitGrowth >= 0
+                    ? "text-cyan-700"
+                    : "text-orange-700"
+                    }`}
                 >
                   Thay đổi lợi nhuận (%)
                 </p>
                 <p
-                  className={`text-2xl font-bold mt-1 ${
-                    profitAnalysis.metrics.profitGrowth >= 0
-                      ? "text-cyan-900"
-                      : "text-orange-900"
-                  }`}
+                  className={`text-2xl font-bold mt-1 ${profitAnalysis.metrics.profitGrowth >= 0
+                    ? "text-cyan-900"
+                    : "text-orange-900"
+                    }`}
                 >
                   {profitAnalysis.metrics.profitGrowth > 0 ? "+" : ""}
                   {profitAnalysis.metrics.profitGrowth}%
@@ -1053,7 +901,7 @@ const SalesDashboardPage = () => {
               <div className="space-y-3">
                 {topProducts.map((product, index) => (
                   <div
-                    key={index}
+                    key={product.id || index}
                     className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
                   >
                     <div className="flex items-center gap-3">
@@ -1063,7 +911,8 @@ const SalesDashboardPage = () => {
                           {product.name}
                         </p>
                         <p className="text-sm text-gray-600">
-                          {formatCurrency(product.price)}
+                          Đã bán {Number(product.totalSold || 0).toLocaleString("vi-VN")} •{" "}
+                          {formatCurrency(product.totalRevenue || product.price)}
                         </p>
                       </div>
                     </div>

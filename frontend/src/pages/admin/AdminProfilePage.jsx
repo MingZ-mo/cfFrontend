@@ -230,21 +230,19 @@ const AdminProfilePage = () => {
       <div className="flex gap-2">
         <button
           onClick={() => setActiveTab("info")}
-          className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-            activeTab === "info"
-              ? "bg-coffee-600 text-white"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-          }`}
+          className={`px-4 py-2 rounded-lg font-medium transition-colors ${activeTab === "info"
+            ? "bg-coffee-600 text-white"
+            : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+            }`}
         >
           Thông tin
         </button>
         <button
           onClick={() => setActiveTab("password")}
-          className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-            activeTab === "password"
-              ? "bg-coffee-600 text-white"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-          }`}
+          className={`px-4 py-2 rounded-lg font-medium transition-colors ${activeTab === "password"
+            ? "bg-coffee-600 text-white"
+            : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+            }`}
         >
           Đổi mật khẩu
         </button>
@@ -272,11 +270,10 @@ const AdminProfilePage = () => {
                   label="Phòng ban"
                   value={
                     profileMeta.departmentName
-                      ? `${profileMeta.departmentName}${
-                          profileMeta.departmentCode
-                            ? ` (${profileMeta.departmentCode})`
-                            : ""
-                        }`
+                      ? `${profileMeta.departmentName}${profileMeta.departmentCode
+                        ? ` (${profileMeta.departmentCode})`
+                        : ""
+                      }`
                       : ""
                   }
                   disabled

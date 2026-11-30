@@ -53,7 +53,7 @@ const AdminWarehousePage = () => {
     importItems: [{ productId: "", quantity: "", price: "" }],
   });
   const [adjustQuantity, setAdjustQuantity] = useState("");
-  
+
   // Pagination details
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
@@ -97,14 +97,12 @@ const AdminWarehousePage = () => {
       setProducts(productsData.filter((p) => p.isActive !== 0));
       setSuppliers(suppliersData.filter((s) => s.isActive !== 0));
 
-      // Fetch low stock
+      // Fetch low stock (inventoryAPI đã unwrap response.data thành mảng)
       if (activeTab === "low-stock") {
         const lowStockRes = await inventoryAPI
           .getLowStockProducts(20)
           .catch(() => ({ data: [] }));
-        const lowStockData = Array.isArray(lowStockRes.data.inventory)
-          ? lowStockRes.data.inventory
-          : [];
+        const lowStockData = extractArray(lowStockRes, "inventory");
         setLowStockProducts(lowStockData);
       }
     } catch (error) {
@@ -259,17 +257,17 @@ const AdminWarehousePage = () => {
 
   const filteredInventory = Array.isArray(inventory)
     ? inventory.filter((item) => {
-        const productName = getProductName(item.productId);
-        if (productName === "N/A") return false; // Hide inventory for non-existent/deleted products
-        return productName.toLowerCase().includes(searchTerm.toLowerCase());
-      })
+      const productName = getProductName(item.productId);
+      if (productName === "N/A") return false; // Hide inventory for non-existent/deleted products
+      return productName.toLowerCase().includes(searchTerm.toLowerCase());
+    })
     : [];
 
   const filteredImports = Array.isArray(imports)
     ? imports.filter((item) => {
-        const supplierName = getSupplierName(item.supplierId);
-        return supplierName.toLowerCase().includes(searchTerm.toLowerCase());
-      })
+      const supplierName = getSupplierName(item.supplierId);
+      return supplierName.toLowerCase().includes(searchTerm.toLowerCase());
+    })
     : [];
 
   const importReportRows = (() => {
@@ -287,7 +285,7 @@ const AdminWarehousePage = () => {
           return date >= start && date <= end;
         });
         const totalAmount = dayImports.reduce(
-          (sum, item) => sum + Number(item.total_amount  || 0),
+          (sum, item) => sum + Number(item.total_amount || 0),
           0
         );
         if (dayImports.length > 0) {
@@ -328,7 +326,7 @@ const AdminWarehousePage = () => {
   const importReportSummary = importReportRows.reduce(
     (acc, row) => ({
       totalImports: acc.totalImports + row.totalImports,
-      totalAmount: 
+      totalAmount:
         acc.totalAmount + row.totalAmount
     }),
     { totalImports: 0, totalAmount: 0 }
@@ -355,33 +353,30 @@ const AdminWarehousePage = () => {
         <div className="flex gap-2">
           <button
             onClick={() => { setActiveTab("inventory"); setCurrentPage(1); }}
-            className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-              activeTab === "inventory"
-                ? "bg-coffee-600 text-white"
-                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-            }`}
+            className={`px-6 py-3 rounded-lg font-medium transition-colors ${activeTab === "inventory"
+              ? "bg-coffee-600 text-white"
+              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
           >
             <Package className="w-5 h-5 inline mr-2" />
             Tồn Kho
           </button>
           <button
             onClick={() => { setActiveTab("imports"); setCurrentPage(1); }}
-            className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-              activeTab === "imports"
-                ? "bg-coffee-600 text-white"
-                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-            }`}
+            className={`px-6 py-3 rounded-lg font-medium transition-colors ${activeTab === "imports"
+              ? "bg-coffee-600 text-white"
+              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
           >
             <TruckIcon className="w-5 h-5 inline mr-2" />
             Phiếu Nhập
           </button>
           <button
             onClick={() => { setActiveTab("low-stock"); setCurrentPage(1); }}
-            className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-              activeTab === "low-stock"
-                ? "bg-coffee-600 text-white"
-                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-            }`}
+            className={`px-6 py-3 rounded-lg font-medium transition-colors ${activeTab === "low-stock"
+              ? "bg-coffee-600 text-white"
+              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
           >
             <AlertTriangle className="w-5 h-5 inline mr-2" />
             Sắp Hết Hàng
@@ -392,9 +387,8 @@ const AdminWarehousePage = () => {
       {/* Search */}
       <div className="bg-white rounded-lg shadow-sm p-4">
         <Input
-          placeholder={`Tìm kiếm ${
-            activeTab === "imports" ? "phiếu nhập" : "sản phẩm"
-          }...`}
+          placeholder={`Tìm kiếm ${activeTab === "imports" ? "phiếu nhập" : "sản phẩm"
+            }...`}
           value={searchTerm}
           onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
           icon={<Search className="w-5 h-5" />}
@@ -466,7 +460,7 @@ const AdminWarehousePage = () => {
                             </span>
                           )}
                         </td>
-                        
+
                       </tr>
                     ))
                   ) : (
@@ -481,7 +475,7 @@ const AdminWarehousePage = () => {
                   )}
                 </tbody>
               </table>
-            
+
               {!isLoading && Math.ceil(filteredInventory.length / itemsPerPage) > 1 && (
                 <Pagination
                   currentPage={Math.min(currentPage, Math.ceil(filteredInventory.length / itemsPerPage))}
@@ -495,172 +489,172 @@ const AdminWarehousePage = () => {
           {/* Imports Tab */}
           {activeTab === "imports" && (
             <div className="space-y-4">
-            <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-              <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
-                <h3 className="text-sm font-semibold text-gray-700">Báo cáo nhập kho</h3>
-                <p className="text-xs text-gray-500 mt-1">Thống kê theo tháng hoặc theo năm</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <select
-                    value={importReportType}
-                    onChange={(e) => setImportReportType(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500"
-                  >
-                    <option value="month">Theo tháng</option>
-                    <option value="year">Theo năm</option>
-                  </select>
-                  {importReportType === "month" ? (
-                    <input
-                      type="month"
-                      value={importReportMonth}
-                      onChange={(e) => setImportReportMonth(e.target.value)}
+              <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
+                  <h3 className="text-sm font-semibold text-gray-700">Báo cáo nhập kho</h3>
+                  <p className="text-xs text-gray-500 mt-1">Thống kê theo tháng hoặc theo năm</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <select
+                      value={importReportType}
+                      onChange={(e) => setImportReportType(e.target.value)}
                       className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500"
-                    />
-                  ) : (
-                    <input
-                      type="number"
-                      value={importReportYear}
-                      onChange={(e) => setImportReportYear(Number(e.target.value))}
-                      className="w-28 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500"
-                    />
-                  )}
+                    >
+                      <option value="month">Theo tháng</option>
+                      <option value="year">Theo năm</option>
+                    </select>
+                    {importReportType === "month" ? (
+                      <input
+                        type="month"
+                        value={importReportMonth}
+                        onChange={(e) => setImportReportMonth(e.target.value)}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500"
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        value={importReportYear}
+                        onChange={(e) => setImportReportYear(Number(e.target.value))}
+                        className="w-28 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-coffee-500"
+                      />
+                    )}
+                  </div>
+                </div>
+                <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
+                  <p className="text-sm text-gray-500">Tổng phiếu nhập</p>
+                  <p className="text-2xl font-bold text-gray-900">{importReportSummary.totalImports}</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {importReportType === "month"
+                      ? `Tháng ${importReportMonth}`
+                      : `Năm ${importReportYear}`}
+                  </p>
+                </div>
+                <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
+                  <p className="text-sm text-gray-500">Tổng giá trị nhập</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {formatCurrency(importReportSummary.totalAmount)}
+                  </p>
+                  <Button
+                    onClick={() => {
+                      const csvData = importReportRows.map((row) => ({
+                        "Kỳ": row.label,
+                        "Số phiếu": row.totalImports,
+                        "Tổng giá trị": formatCurrency(row.totalAmount),
+                      }));
+                      exportToCsv("bao-cao-nhap-kho.csv", csvData);
+                      toast.success("Đã xuất báo cáo nhập kho!");
+                    }}
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                  >
+                    Xuất báo cáo
+                  </Button>
                 </div>
               </div>
-              <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
-                <p className="text-sm text-gray-500">Tổng phiếu nhập</p>
-                <p className="text-2xl font-bold text-gray-900">{importReportSummary.totalImports}</p>
-                <p className="text-xs text-gray-500 mt-1">
-                  {importReportType === "month"
-                    ? `Tháng ${importReportMonth}`
-                    : `Năm ${importReportYear}`}
-                </p>
-              </div>
-              <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
-                <p className="text-sm text-gray-500">Tổng giá trị nhập</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {formatCurrency(importReportSummary.totalAmount)}
-                </p>
-                <Button
-                  onClick={() => {
-                    const csvData = importReportRows.map((row) => ({
-                      "Kỳ": row.label,
-                      "Số phiếu": row.totalImports,
-                      "Tổng giá trị": formatCurrency(row.totalAmount),
-                    }));
-                    exportToCsv("bao-cao-nhap-kho.csv", csvData);
-                    toast.success("Đã xuất báo cáo nhập kho!");
-                  }}
-                  variant="outline"
-                  size="sm"
-                  className="mt-2"
-                >
-                  Xuất báo cáo
-                </Button>
-              </div>
-            </div>
-            <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-              <table className="w-full">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                      Mã Phiếu
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                      Nhà Cung Cấp
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                      Ngày Nhập
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                      Tổng Tiền
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                      Trạng Thái
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
-                      Thao Tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {Array.isArray(filteredImports) && filteredImports.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).length > 0 ? (
-                    filteredImports.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((item) => (
-                      <tr key={item.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4">
-                          <span className="font-mono font-medium text-gray-900">
-                            #{item.id}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-gray-900">
-                          {item.supplier_name}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-gray-600">
-                          {formatDate(item.import_date)}
-                        </td>
-                        <td className="px-6 py-4 font-semibold text-gray-900">
-                          {formatCurrency(item.total_amount)}
-                        </td>
-                        <td className="px-6 py-4">
-                          {item.paymentStatus === "paid" ||
-                          item.payment_status === "paid" ? (
-                            <span className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-medium flex items-center gap-1 w-fit">
-                              <CheckCircle className="w-3 h-3" />
-                              Đã thanh toán
+              <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        Mã Phiếu
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        Nhà Cung Cấp
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        Ngày Nhập
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        Tổng Tiền
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        Trạng Thái
+                      </th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                        Thao Tác
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {Array.isArray(filteredImports) && filteredImports.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).length > 0 ? (
+                      filteredImports.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((item) => (
+                        <tr key={item.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4">
+                            <span className="font-mono font-medium text-gray-900">
+                              #{item.id}
                             </span>
-                          ) : (
-                            <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium flex items-center gap-1 w-fit">
-                              <Clock className="w-3 h-3" />
-                              Chưa thanh toán
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex gap-2 justify-end">
-                            <Button
-                              onClick={() => handleViewDetail(item)}
-                              variant="outline"
-                              size="sm"
-                            >
-                              <Eye className="w-4 h-4 mr-1" />
-                              Chi Tiết
-                            </Button>
-                            {item.paymentStatus !== "paid" &&
-                              item.payment_status !== "paid" && (
-                                <Button
-                                  onClick={() =>
-                                    handleUpdatePaymentStatus(item.id, "paid")
-                                  }
-                                  variant="outline"
-                                  size="sm"
-                                >
-                                  <CheckCircle className="w-4 h-4 mr-1" />
-                                  Xác Nhận
-                                </Button>
-                              )}
-                          </div>
+                          </td>
+                          <td className="px-6 py-4 text-gray-900">
+                            {item.supplier_name}
+                          </td>
+                          <td className="px-6 py-4 text-sm text-gray-600">
+                            {formatDate(item.import_date)}
+                          </td>
+                          <td className="px-6 py-4 font-semibold text-gray-900">
+                            {formatCurrency(item.total_amount)}
+                          </td>
+                          <td className="px-6 py-4">
+                            {item.paymentStatus === "paid" ||
+                              item.payment_status === "paid" ? (
+                              <span className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-medium flex items-center gap-1 w-fit">
+                                <CheckCircle className="w-3 h-3" />
+                                Đã thanh toán
+                              </span>
+                            ) : (
+                              <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium flex items-center gap-1 w-fit">
+                                <Clock className="w-3 h-3" />
+                                Chưa thanh toán
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex gap-2 justify-end">
+                              <Button
+                                onClick={() => handleViewDetail(item)}
+                                variant="outline"
+                                size="sm"
+                              >
+                                <Eye className="w-4 h-4 mr-1" />
+                                Chi Tiết
+                              </Button>
+                              {item.paymentStatus !== "paid" &&
+                                item.payment_status !== "paid" && (
+                                  <Button
+                                    onClick={() =>
+                                      handleUpdatePaymentStatus(item.id, "paid")
+                                    }
+                                    variant="outline"
+                                    size="sm"
+                                  >
+                                    <CheckCircle className="w-4 h-4 mr-1" />
+                                    Xác Nhận
+                                  </Button>
+                                )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan="6"
+                          className="px-6 py-12 text-center text-gray-500"
+                        >
+                          Chưa có phiếu nhập nào
                         </td>
                       </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan="6"
-                        className="px-6 py-12 text-center text-gray-500"
-                      >
-                        Chưa có phiếu nhập nào
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            
-            {!isLoading && Math.ceil(filteredImports.length / itemsPerPage) > 1 && (
-              <Pagination
-                currentPage={Math.min(currentPage, Math.ceil(filteredImports.length / itemsPerPage))}
-                totalPages={Math.ceil(filteredImports.length / itemsPerPage)}
-                onPageChange={setCurrentPage}
-              />
-            )}
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {!isLoading && Math.ceil(filteredImports.length / itemsPerPage) > 1 && (
+                <Pagination
+                  currentPage={Math.min(currentPage, Math.ceil(filteredImports.length / itemsPerPage))}
+                  totalPages={Math.ceil(filteredImports.length / itemsPerPage)}
+                  onPageChange={setCurrentPage}
+                />
+              )}
             </div>
           )}
 
@@ -688,7 +682,7 @@ const AdminWarehousePage = () => {
                         </p>
                       </div>
                     </div>
-                    
+
                   </motion.div>
                 ))
               ) : (
@@ -1089,7 +1083,7 @@ const AdminWarehousePage = () => {
                       Trạng Thái Thanh Toán
                     </h4>
                     {selectedImport.paymentStatus === "paid" ||
-                    selectedImport.payment_status === "paid" ? (
+                      selectedImport.payment_status === "paid" ? (
                       <span className="inline-flex items-center gap-2 px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium">
                         <CheckCircle className="w-4 h-4" />
                         Đã thanh toán

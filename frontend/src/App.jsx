@@ -6,6 +6,7 @@ import ToastContainer from "./components/ui/Toast";
 import ProtectedRoute from "./components/ProtectedRoute";
 import CustomerLayout from "./components/customer/CustomerLayout";
 import ScrollToTop from "./components/ScrollToTop";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 const HomePage = lazy(() => import("./pages/customer/HomePage"));
 const ProductsPage = lazy(() => import("./pages/customer/ProductsPage"));
@@ -26,6 +27,7 @@ const ContactPage = lazy(() => import("./pages/customer/ContactPage"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/auth/RegisterPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
 const EmployeeLayout = lazy(() => import("./pages/employee/EmployeeLayout"));
 const DashboardPage = lazy(() => import("./pages/admin/DashboardPage"));
@@ -101,8 +103,9 @@ function App() {
   }, [initialize]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
         <ScrollToTop />
         <ToastContainer />
         <Suspense fallback={<RouteFallback />}>
@@ -110,6 +113,7 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
 
             <Route element={<CustomerLayout />}>
               <Route path="/" element={<HomePage />} />
@@ -356,6 +360,7 @@ function App() {
         </Suspense>
       </BrowserRouter>
     </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

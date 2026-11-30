@@ -123,6 +123,14 @@ const authAPI = {
     });
   },
 
+  resetPassword: async ({ token, newPassword, confirmPassword }) => {
+    return await axiosInstance.post("/auth/reset-password", {
+      token,
+      newPassword,
+      confirmPassword,
+    });
+  },
+
   isAuthenticated: () => !!getAccessToken() || !!getRefreshToken(),
 
   getCurrentUser: () => getStoredUser(),

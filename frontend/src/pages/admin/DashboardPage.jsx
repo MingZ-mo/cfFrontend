@@ -7,6 +7,7 @@ import {
   CalendarRange,
   CheckCircle2,
   Clock,
+  CreditCard,
   DollarSign,
   Package,
   ShieldAlert,
@@ -32,27 +33,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { inventoryAPI, orderAPI, productAPI, userAPI } from "../../services";
+import { dashboardAPI } from "../../services";
 import { formatCurrency, formatDate } from "../../utils/formatDate";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import {
+  ORDER_STATUS_META,
+  buildContinuousDailySeries,
+  getMonthStartLocalISO,
+  getTodayLocalISO,
+  unwrapDashboardPayload,
+} from "../../utils/dashboardHelpers";
 
 const NEW_CUSTOMER_DAYS = 30;
 const LOW_STOCK_THRESHOLD = 10;
 const ORDER_APPROVAL_WARNING_HOURS = 24;
-const STATUS_COLORS = {
-  PENDING: "#f59e0b",
-  CONFIRMED: "#3b82f6",
-  SHIPPING: "#8b5cf6",
-  COMPLETED: "#10b981",
-  CANCELLED: "#ef4444",
-};
-
-const getTodayISO = () => new Date().toISOString().slice(0, 10);
-
-const getMonthStartISO = () => {
-  const today = new Date();
-  return new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
-};
 
 const formatCompactCurrency = (amount) => {
   const numericAmount = Number(amount || 0);
@@ -90,41 +84,35 @@ const DashboardPage = () => {
     completedOrders: 0,
     lowStockCount: 0,
     overdueApprovalOrders: 0,
-    revenueGrowth: 12.5,
-    ordersGrowth: 8.3,
+    revenueGrowth: 0,
+    ordersGrowth: 0,
   });
   const [dateRange, setDateRange] = useState({
-    from: getMonthStartISO(),
-    to: getTodayISO(),
+    from: getMonthStartLocalISO(),
+    to: getTodayLocalISO(),
   });
-  const [allOrders, setAllOrders] = useState([]);
+  const [salesStats, setSalesStats] = useState({
+    paidRevenue: 0,
+    allOrders: 0,
+    paidOrders: 0,
+    averageOrderValue: 0,
+    pendingOrders: 0,
+    paidStatusOrders: 0,
+    shippingOrders: 0,
+    completedOrders: 0,
+    cancelledOrders: 0,
+    revenueByDay: [],
+  });
   const [recentOrders, setRecentOrders] = useState([]);
   const [newCustomers, setNewCustomers] = useState([]);
   const [lowStockProducts, setLowStockProducts] = useState([]);
   const [overdueOrders, setOverdueOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const normalizeUsers = (response) => {
-    const payload = response?.data;
-    if (Array.isArray(payload)) return payload;
-    if (Array.isArray(payload?.users)) return payload.users;
-    if (Array.isArray(payload?.data?.users)) return payload.data.users;
-    if (Array.isArray(payload?.data)) return payload.data;
-    return [];
-  };
-
   const getOrderDate = (order) =>
     new Date(order?.orderDate || order?.order_date || order?.createdAt || 0);
 
-  const getUserCreatedAt = (user) =>
-    new Date(user?.createdAt || user?.created_at || user?.updatedAt || 0);
-
   const getNormalizedStatus = (status) => String(status || "").toUpperCase();
-
-  const isCustomerUser = (user) => {
-    const roleLabel = String(user?.roleCode || user?.roleName || "").toUpperCase();
-    return roleLabel === "USER" || user?.roleId === 2;
-  };
 
   const getHoursPending = (order) => {
     const orderDate = getOrderDate(order);
@@ -133,205 +121,157 @@ const DashboardPage = () => {
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    const fetchOverviewData = async () => {
+      setIsLoading(true);
+      try {
+        const [overviewRes, orderStatsRes, lowStockRes] = await Promise.all([
+          dashboardAPI.getOverview().catch(() => null),
+          dashboardAPI.getOrderStats(5).catch(() => null),
+          dashboardAPI.getLowStockProducts(LOW_STOCK_THRESHOLD).catch(() => null),
+        ]);
+
+        const overview = unwrapDashboardPayload(overviewRes);
+        const orderStats = unwrapDashboardPayload(orderStatsRes);
+        const lowStockList = Array.isArray(lowStockRes?.data)
+          ? lowStockRes.data
+          : Array.isArray(overviewRes?.data)
+            ? overviewRes.data
+            : [];
+        const byStatus = orderStats.byStatus || {};
+
+        setStats({
+          totalOrders: Number(overview.totalOrders ?? orderStats.total ?? 0),
+          totalRevenue: Number(overview.totalRevenue || 0),
+          totalProducts: Number(overview.totalProducts || 0),
+          totalUsers: Number(overview.totalCustomers ?? overview.totalUsers ?? 0),
+          newCustomers: Number(overview.newCustomers30Days || 0),
+          pendingOrders: Number(byStatus.PENDING || 0),
+          completedOrders: Number(byStatus.COMPLETED || 0),
+          lowStockCount: Number(overview.lowStockProducts ?? lowStockList.length),
+          overdueApprovalOrders: Number(orderStats.overduePendingCount || 0),
+          revenueGrowth: Number(overview.revenueGrowth || 0),
+          ordersGrowth: Number(overview.ordersGrowth || 0),
+        });
+
+        setRecentOrders(
+          Array.isArray(orderStats.recentOrders) ? orderStats.recentOrders : [],
+        );
+        setNewCustomers(
+          Array.isArray(overview.recentNewCustomers)
+            ? overview.recentNewCustomers
+            : [],
+        );
+        setLowStockProducts(lowStockList.slice(0, 5));
+        setOverdueOrders(
+          Array.isArray(orderStats.overduePendingOrders)
+            ? orderStats.overduePendingOrders
+            : [],
+        );
+      } catch (error) {
+        console.error("Error fetching dashboard data:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchOverviewData();
   }, []);
 
-  const fetchDashboardData = async () => {
-    setIsLoading(true);
-    try {
-      const [ordersRes, productsRes, usersRes, lowStockRes] = await Promise.all([
-        orderAPI.getAllOrders(1, 500).catch(() => ({ data: [] })),
-        productAPI.getAllProducts().catch(() => ({ data: [] })),
-        userAPI.getAllUsers({ page: 1, limit: 500 }).catch(() => ({ data: [] })),
-        inventoryAPI.getLowStockProducts(LOW_STOCK_THRESHOLD).catch(() => ({ data: [] })),
-      ]);
+  useEffect(() => {
+    let active = true;
+    const fetchPeriodSales = async () => {
+      if (!dateRange.from || !dateRange.to || dateRange.from > dateRange.to) {
+        return;
+      }
+      try {
+        const salesRes = await dashboardAPI.getSalesStats(dateRange);
+        if (!active) return;
+        const payload = unwrapDashboardPayload(salesRes);
+        setSalesStats({
+          paidRevenue: Number(payload.paidRevenue ?? payload.totalRevenue ?? 0),
+          allOrders: Number(payload.allOrders ?? payload.totalOrders ?? 0),
+          paidOrders: Number(payload.paidOrders ?? payload.totalOrders ?? 0),
+          averageOrderValue: Number(payload.averageOrderValue || 0),
+          pendingOrders: Number(payload.pendingOrders || 0),
+          paidStatusOrders: Number(payload.paidStatusOrders || 0),
+          shippingOrders: Number(payload.shippingOrders || 0),
+          completedOrders: Number(payload.completedOrders || 0),
+          cancelledOrders: Number(payload.cancelledOrders || 0),
+          revenueByDay: Array.isArray(payload.revenueByDay)
+            ? payload.revenueByDay
+            : [],
+        });
+      } catch (error) {
+        console.error("Error fetching period sales:", error);
+      }
+    };
 
-      const orders = Array.isArray(ordersRes.data) ? ordersRes.data : [];
-      const products = Array.isArray(productsRes.data) ? productsRes.data : [];
-      const users = normalizeUsers(usersRes);
-      const lowStockData = Array.isArray(lowStockRes.data) ? lowStockRes.data : [];
-
-      const now = new Date();
-      const newCustomerCutoff = new Date(
-        now.getTime() - NEW_CUSTOMER_DAYS * 24 * 60 * 60 * 1000,
-      );
-      const overdueCutoff = new Date(
-        now.getTime() - ORDER_APPROVAL_WARNING_HOURS * 60 * 60 * 1000,
-      );
-
-      const totalRevenue = orders.reduce(
-        (sum, order) => sum + Number(order.totalAmount || order.total_amount || 0),
-        0,
-      );
-      const pendingOrders = orders.filter(
-        (order) => getNormalizedStatus(order?.status || order?.orderStatus) === "PENDING",
-      ).length;
-      const completedOrders = orders.filter(
-        (order) => getNormalizedStatus(order?.status || order?.orderStatus) === "COMPLETED",
-      ).length;
-
-      const customerUsers = users.filter(isCustomerUser);
-      const latestNewCustomers = customerUsers
-        .filter((user) => {
-          const createdAt = getUserCreatedAt(user);
-          return !Number.isNaN(createdAt.getTime()) && createdAt >= newCustomerCutoff;
-        })
-        .sort((a, b) => getUserCreatedAt(b) - getUserCreatedAt(a));
-
-      const overduePendingOrders = orders
-        .filter((order) => {
-          const status = getNormalizedStatus(order?.status || order?.orderStatus);
-          const orderDate = getOrderDate(order);
-          return (
-            status === "PENDING" &&
-            !Number.isNaN(orderDate.getTime()) &&
-            orderDate <= overdueCutoff
-          );
-        })
-        .sort((a, b) => getOrderDate(a) - getOrderDate(b));
-
-      setStats({
-        totalOrders: orders.length,
-        totalRevenue,
-        totalProducts: products.length,
-        totalUsers: customerUsers.length,
-        newCustomers: latestNewCustomers.length,
-        pendingOrders,
-        completedOrders,
-        lowStockCount: lowStockData.length,
-        overdueApprovalOrders: overduePendingOrders.length,
-        revenueGrowth: 12.5,
-        ordersGrowth: 8.3,
-      });
-
-      setAllOrders(orders);
-      setRecentOrders([...orders].sort((a, b) => getOrderDate(b) - getOrderDate(a)).slice(0, 5));
-      setNewCustomers(latestNewCustomers.slice(0, 5));
-      setLowStockProducts(lowStockData.slice(0, 5));
-      setOverdueOrders(overduePendingOrders.slice(0, 5));
-    } catch (error) {
-      console.error("Error fetching dashboard data:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    fetchPeriodSales();
+    return () => {
+      active = false;
+    };
+  }, [dateRange]);
 
   const analytics = useMemo(() => {
-    const fromDate = new Date(`${dateRange.from}T00:00:00`);
-    const toDate = new Date(`${dateRange.to}T23:59:59`);
-
-    if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime()) || fromDate > toDate) {
-      return {
-        filteredOrders: [],
-        salesByDay: [],
-        summary: {
-          revenue: 0,
-          totalOrders: 0,
-          soldOrders: 0,
-          averageOrderValue: 0,
-          completed: 0,
-          pending: 0,
-          shipping: 0,
-          cancelled: 0,
-        },
-        statusChart: [],
-      };
-    }
-
-    const filteredOrders = allOrders.filter((order) => {
-      const orderDate = getOrderDate(order);
-      return !Number.isNaN(orderDate.getTime()) && orderDate >= fromDate && orderDate <= toDate;
-    });
-
-    const salesMap = new Map();
-    const cursor = new Date(fromDate);
-    while (cursor <= toDate) {
-      const key = cursor.toISOString().slice(0, 10);
-      salesMap.set(key, {
-        date: key,
-        label: cursor.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }),
-        revenue: 0,
-        orders: 0,
-      });
-      cursor.setDate(cursor.getDate() + 1);
-    }
-
-    filteredOrders.forEach((order) => {
-      const orderDate = getOrderDate(order);
-      const status = getNormalizedStatus(order?.status || order?.orderStatus);
-      const key = orderDate.toISOString().slice(0, 10);
-      const bucket = salesMap.get(key);
-      if (!bucket) return;
-      bucket.orders += 1;
-      if (status === "COMPLETED") {
-        bucket.revenue += Number(order.totalAmount || order.total_amount || 0);
-      }
-    });
-
-    const completed = filteredOrders.filter(
-      (order) => getNormalizedStatus(order?.status || order?.orderStatus) === "COMPLETED",
-    );
-    const pending = filteredOrders.filter(
-      (order) => getNormalizedStatus(order?.status || order?.orderStatus) === "PENDING",
-    );
-    const shipping = filteredOrders.filter(
-      (order) => getNormalizedStatus(order?.status || order?.orderStatus) === "SHIPPING",
-    );
-    const cancelled = filteredOrders.filter(
-      (order) => getNormalizedStatus(order?.status || order?.orderStatus) === "CANCELLED",
-    );
-
-    const revenue = completed.reduce(
-      (sum, order) => sum + Number(order.totalAmount || order.total_amount || 0),
-      0,
+    const salesByDay = buildContinuousDailySeries(
+      dateRange.from,
+      dateRange.to,
+      salesStats.revenueByDay,
     );
 
     const statusChart = [
-      { name: "Chờ xác nhận", value: pending.length, color: STATUS_COLORS.PENDING },
-      { name: "Đang giao", value: shipping.length, color: STATUS_COLORS.SHIPPING },
-      { name: "Hoàn thành", value: completed.length, color: STATUS_COLORS.COMPLETED },
-      { name: "Đã hủy", value: cancelled.length, color: STATUS_COLORS.CANCELLED },
+      {
+        name: ORDER_STATUS_META.PENDING.label,
+        value: salesStats.pendingOrders,
+        color: ORDER_STATUS_META.PENDING.color,
+      },
+      {
+        name: ORDER_STATUS_META.PAID.label,
+        value: salesStats.paidStatusOrders,
+        color: ORDER_STATUS_META.PAID.color,
+      },
+      {
+        name: ORDER_STATUS_META.SHIPPING.label,
+        value: salesStats.shippingOrders,
+        color: ORDER_STATUS_META.SHIPPING.color,
+      },
+      {
+        name: ORDER_STATUS_META.COMPLETED.label,
+        value: salesStats.completedOrders,
+        color: ORDER_STATUS_META.COMPLETED.color,
+      },
+      {
+        name: ORDER_STATUS_META.CANCELLED.label,
+        value: salesStats.cancelledOrders,
+        color: ORDER_STATUS_META.CANCELLED.color,
+      },
     ].filter((item) => item.value > 0);
 
     return {
-      filteredOrders,
-      salesByDay: Array.from(salesMap.values()),
+      salesByDay,
       summary: {
-        revenue,
-        totalOrders: filteredOrders.length,
-        soldOrders: completed.length,
-        averageOrderValue: completed.length > 0 ? revenue / completed.length : 0,
-        completed: completed.length,
-        pending: pending.length,
-        shipping: shipping.length,
-        cancelled: cancelled.length,
+        revenue: salesStats.paidRevenue,
+        totalOrders: salesStats.allOrders,
+        soldOrders: salesStats.paidOrders,
+        averageOrderValue: salesStats.averageOrderValue,
+        completed: salesStats.completedOrders,
+        paid: salesStats.paidStatusOrders,
+        pending: salesStats.pendingOrders,
+        shipping: salesStats.shippingOrders,
+        cancelled: salesStats.cancelledOrders,
       },
       statusChart,
     };
-  }, [allOrders, dateRange]);
+  }, [dateRange.from, dateRange.to, salesStats]);
 
   const getStatusColor = (status) => {
     const normalized = getNormalizedStatus(status);
-    const statusMap = {
-      PENDING: "bg-yellow-100 text-yellow-800",
-      CONFIRMED: "bg-blue-100 text-blue-800",
-      SHIPPING: "bg-purple-100 text-purple-800",
-      COMPLETED: "bg-green-100 text-green-800",
-      CANCELLED: "bg-red-100 text-red-800",
-    };
-    return statusMap[normalized] || "bg-gray-100 text-gray-800";
+    return ORDER_STATUS_META[normalized]?.badgeClass || "bg-gray-100 text-gray-800";
   };
 
   const getStatusText = (status) => {
     const normalized = getNormalizedStatus(status);
-    const statusMap = {
-      PENDING: "Chờ xác nhận",
-      CONFIRMED: "Đã xác nhận",
-      SHIPPING: "Đang giao",
-      COMPLETED: "Hoàn thành",
-      CANCELLED: "Đã hủy",
-    };
-    return statusMap[normalized] || normalized || "Không rõ";
+    return ORDER_STATUS_META[normalized]?.label || normalized || "Không rõ";
   };
 
   const StatCard = ({
@@ -355,9 +295,8 @@ const DashboardPage = () => {
         </div>
         {trend ? (
           <div
-            className={`flex items-center gap-1 text-sm font-medium ${
-              trendValue >= 0 ? "text-green-600" : "text-red-600"
-            }`}
+            className={`flex items-center gap-1 text-sm font-medium ${trendValue >= 0 ? "text-green-600" : "text-red-600"
+              }`}
           >
             {trendValue >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
             <span>{Math.abs(trendValue)}%</span>
@@ -459,7 +398,7 @@ const DashboardPage = () => {
             <p className="mt-2 text-2xl font-bold text-gray-900">{analytics.summary.soldOrders}</p>
           </div>
           <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
-            <p className="text-sm text-gray-600">Giá trị TB / đơn hoàn thành</p>
+            <p className="text-sm text-gray-600">Giá trị TB / đơn thực thu</p>
             <p className="mt-2 text-2xl font-bold text-gray-900">
               {formatCompactCurrency(analytics.summary.averageOrderValue)}
             </p>
@@ -520,6 +459,13 @@ const DashboardPage = () => {
                   <span>Chờ xác nhận</span>
                 </div>
                 <span className="font-semibold">{analytics.summary.pending}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center gap-2 text-gray-700">
+                  <CreditCard className="h-4 w-4 text-blue-500" />
+                  <span>Đã thanh toán</span>
+                </div>
+                <span className="font-semibold">{analytics.summary.paid}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <div className="flex items-center gap-2 text-gray-700">

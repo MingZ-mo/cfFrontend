@@ -41,18 +41,23 @@ const WarehouseDashboardPage = () => {
           productAPI.getAllProducts().catch(() => ({ data: [] })),
         ]);
 
-      // Normalize data
-      const inventoryData = Array.isArray(inventoryRes.data.inventory)
-        ? inventoryRes.data.inventory
-        : [];
+      // Normalize data (inventoryAPI đã unwrap response.data thành mảng)
+      const extractInventoryList = (res) => {
+        if (Array.isArray(res?.data)) return res.data;
+        if (Array.isArray(res?.data?.inventory)) return res.data.inventory;
+        if (Array.isArray(res)) return res;
+        return [];
+      };
 
-      const lowStockData = Array.isArray(lowStockRes.data.inventory)
-        ? lowStockRes.data.inventory
-        : [];
+      const inventoryData = extractInventoryList(inventoryRes);
 
-      const importsData = Array.isArray(importsRes.data.imports)
+      const lowStockData = extractInventoryList(lowStockRes);
+
+      const importsData = Array.isArray(importsRes?.data?.imports)
         ? importsRes.data.imports
-        : [];
+        : Array.isArray(importsRes?.data)
+          ? importsRes.data
+          : [];
 
       const productsData = Array.isArray(productsRes.data)
         ? productsRes.data
@@ -268,8 +273,9 @@ const WarehouseDashboardPage = () => {
                         </p>
                       </div>
                     </div>
-                    {importItem.paymentStatus === "PAID" ||
-                      importItem.payment_status === "PAID" ? (
+                    {String(
+                      importItem.paymentStatus || importItem.payment_status || "",
+                    ).toUpperCase() === "PAID" ? (
                       <CheckCircle className="w-5 h-5 text-green-600" />
                     ) : (
                       <Clock className="w-5 h-5 text-yellow-600" />

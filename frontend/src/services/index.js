@@ -20,6 +20,7 @@ import payrollPeriodAPI from "./payrollPeriodAPI";
 import departmentAPI from "./departmentAPI";
 import positionAPI from "./positionAPI";
 import addressAPI from "./addressAPI";
+import dashboardAPI from "./dashboardAPI";
 
 export {
   authAPI,
@@ -44,6 +45,7 @@ export {
   departmentAPI,
   positionAPI,
   addressAPI,
+  dashboardAPI,
 };
 
 export default {
@@ -69,4 +71,5 @@ export default {
   department: departmentAPI,
   position: positionAPI,
   address: addressAPI,
+  dashboard: dashboardAPI,
 };

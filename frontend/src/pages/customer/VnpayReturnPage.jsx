@@ -44,6 +44,7 @@ const unwrapResponseData = (response) =>
 const formatStatusLabel = (value, fallback) => {
   const map = {
     SUCCESS: "Thành công",
+    PAID: "Đã thanh toán",
     COMPLETED: "Hoàn tất",
     PENDING: "Đang chờ",
     FAILED: "Thất bại",
@@ -61,7 +62,6 @@ const getResultState = ({ verifyResult, payment, order }) => {
   const orderStatus = String(
     order?.status || verifyResult?.orderStatus || "",
   ).toUpperCase();
-  const verifySuccess = Boolean(verifyResult?.success);
 
   if (paymentStatus === "FAILED" || orderStatus === "CANCELLED") {
     return "failed";
@@ -69,10 +69,13 @@ const getResultState = ({ verifyResult, payment, order }) => {
 
   if (
     paymentStatus === "SUCCESS" ||
-    orderStatus === "COMPLETED" ||
-    verifySuccess
+    ["PAID", "SHIPPING", "COMPLETED"].includes(orderStatus)
   ) {
     return "success";
+  }
+
+  if (verifyResult?.success === false) {
+    return "failed";
   }
 
   return "pending";
@@ -108,39 +111,6 @@ const VnpayReturnPage = () => {
         const response = await paymentAPI.verifyVnpayReturn(query);
         const verifyResult = unwrapResponseData(response);
         setResult(verifyResult);
-
-        // Lưu vào sessionStorage để OrderHistoryPage hiển thị đúng
-        // khi IPN chưa về (sandbox localhost không nhận IPN)
-        if (verifyResult?.success && verifyResult?.orderId) {
-          try {
-            const stored = JSON.parse(
-              sessionStorage.getItem("vnpay_paid_orders") || "[]",
-            );
-            if (!stored.includes(verifyResult.orderId)) {
-              stored.push(verifyResult.orderId);
-              sessionStorage.setItem(
-                "vnpay_paid_orders",
-                JSON.stringify(stored),
-              );
-            }
-          } catch (_) {
-            /* ignore storage errors */
-          }
-        } else if (!verifyResult?.success && verifyResult?.orderId) {
-          // Hủy/thất bại VNPay → xóa orderId nếu đã lưu nhầm trước đó
-          try {
-            const stored = JSON.parse(
-              sessionStorage.getItem("vnpay_paid_orders") || "[]",
-            );
-            const filtered = stored.filter((id) => id !== verifyResult.orderId);
-            sessionStorage.setItem(
-              "vnpay_paid_orders",
-              JSON.stringify(filtered),
-            );
-          } catch (_) {
-            /* ignore storage errors */
-          }
-        }
 
         if (verifyResult?.orderId) {
           const fetchOrderContext = async () => {
@@ -200,8 +170,9 @@ const VnpayReturnPage = () => {
             verifyResult?.success &&
             String(initialContext.paymentData?.status || "").toUpperCase() !==
               "SUCCESS" &&
-            String(initialContext.orderData?.status || "").toUpperCase() !==
-              "COMPLETED"
+            !["PAID", "SHIPPING", "COMPLETED"].includes(
+              String(initialContext.orderData?.status || "").toUpperCase(),
+            )
           ) {
             for (let attempt = 0; attempt < 4; attempt += 1) {
               await new Promise((resolve) => window.setTimeout(resolve, 1500));
@@ -221,8 +192,9 @@ const VnpayReturnPage = () => {
               if (
                 String(nextContext.paymentData?.status || "").toUpperCase() ===
                   "SUCCESS" ||
-                String(nextContext.orderData?.status || "").toUpperCase() ===
-                  "COMPLETED"
+                ["PAID", "SHIPPING", "COMPLETED"].includes(
+                  String(nextContext.orderData?.status || "").toUpperCase(),
+                )
               ) {
                 break;
               }
@@ -367,14 +339,12 @@ const VnpayReturnPage = () => {
 
   const heroMessage =
     resultState === "success"
-      ? String(payment?.status || "").toUpperCase() === "SUCCESS" ||
-        String(order?.status || "").toUpperCase() === "COMPLETED"
-        ? result.message ||
-          "Giao dịch đã được xác nhận và đơn hàng đã hoàn tất."
-        : "Thanh toán VNPay đã thành công. Hệ thống đang đồng bộ trạng thái đơn hàng."
+      ? String(order?.status || "").toUpperCase() === "COMPLETED"
+        ? "Giao dịch đã được xác nhận và đơn hàng đã hoàn tất."
+        : "Thanh toán VNPay thành công. Đơn hàng đã chuyển sang trạng thái Đã thanh toán và đang chờ xử lý."
       : resultState === "failed"
         ? result.message || "Giao dịch chưa thành công hoặc đã bị hủy."
-        : "VNPay đã trả kết quả, nhưng hệ thống vẫn đang chờ IPN để chốt trạng thái cuối cùng.";
+        : "VNPay đã ghi nhận kết quả trả về. Hệ thống đang chờ IPN đối soát từ máy chủ VNPay để chốt trạng thái Đã thanh toán.";
 
   return (
     <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">

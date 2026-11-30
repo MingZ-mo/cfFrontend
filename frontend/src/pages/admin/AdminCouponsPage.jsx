@@ -17,6 +17,40 @@ const emptyForm = {
   isActive: true,
 };
 
+const toLocalDateTimeInput = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+const getCouponState = (coupon) => {
+  const now = new Date();
+  const validFrom = coupon.validFrom ? new Date(coupon.validFrom) : null;
+  const validUntil = coupon.validUntil ? new Date(coupon.validUntil) : null;
+  const usageLimit =
+    coupon.usageLimit !== null && coupon.usageLimit !== undefined
+      ? Number(coupon.usageLimit)
+      : null;
+  const usedCount = Number(coupon.usedCount || 0);
+  const isExhausted = usageLimit !== null && usageLimit > 0 && usedCount >= usageLimit;
+
+  if (!coupon.isActive) {
+    return { filterKey: "inactive", label: "Đã tắt", chipClass: "glass-chip text-slate-500" };
+  }
+  if (validFrom && now < validFrom) {
+    return { filterKey: "scheduled", label: "Chưa tới hạn", chipClass: "glass-chip text-amber-700" };
+  }
+  if (validUntil && now > validUntil) {
+    return { filterKey: "inactive", label: "Hết hạn", chipClass: "glass-chip text-red-700" };
+  }
+  if (isExhausted) {
+    return { filterKey: "inactive", label: "Hết lượt", chipClass: "glass-chip text-red-700" };
+  }
+  return { filterKey: "active", label: "Hoạt động", chipClass: "glass-chip text-emerald-700" };
+};
+
 export default function AdminCouponsPage() {
   const toast = useToastStore();
   const [coupons, setCoupons] = useState([]);
@@ -32,7 +66,7 @@ export default function AdminCouponsPage() {
   });
   const [form, setForm] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
-  
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
@@ -40,7 +74,7 @@ export default function AdminCouponsPage() {
   const loadCoupons = async () => {
     setLoading(true);
     try {
-      const res = await couponAPI.getAllCoupons();
+      const res = await couponAPI.getAllCoupons({ params: { limit: 100 } });
       setCoupons(res?.data?.coupons || []);
     } catch (err) {
       console.error(err);
@@ -65,10 +99,10 @@ export default function AdminCouponsPage() {
     setForm({
       code: coupon.code || "",
       discountPercentage: coupon.discountPercent || 0,
-      validFrom: coupon.validFrom ? coupon.validFrom.slice(0, 16) : "",
-      validUntil: coupon.validUntil ? coupon.validUntil.slice(0, 16) : "",
+      validFrom: toLocalDateTimeInput(coupon.validFrom),
+      validUntil: toLocalDateTimeInput(coupon.validUntil),
       usageLimit: coupon.usageLimit || 0,
-      isActive: !!coupon.isActive,
+      isActive: Boolean(coupon.isActive),
     });
     setShowModal(true);
   };
@@ -82,11 +116,14 @@ export default function AdminCouponsPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
+      const parsedLimit = Number.parseInt(form.usageLimit, 10);
       const payload = {
-        code: form.code,
+        code: String(form.code || "").trim().toUpperCase(),
         discountPercent: Number(form.discountPercentage) || 0,
         validFrom: form.validFrom ? formatDateISO(form.validFrom) : null,
         validUntil: form.validUntil ? formatDateISO(form.validUntil) : null,
+        usageLimit: Number.isInteger(parsedLimit) && parsedLimit > 0 ? parsedLimit : null,
+        isActive: Boolean(form.isActive),
       };
 
       if (editing?.id) {
@@ -101,7 +138,11 @@ export default function AdminCouponsPage() {
       await loadCoupons();
     } catch (err) {
       console.error(err);
-      toast.error("Lỗi khi lưu mã giảm giá");
+      const errMsg =
+        err?.errors?.[0]?.msg ||
+        err?.message ||
+        "Lỗi khi lưu mã giảm giá";
+      toast.error(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -115,22 +156,19 @@ export default function AdminCouponsPage() {
       await loadCoupons();
     } catch (err) {
       console.error(err);
-      toast.error("Không thể xóa mã giảm giá");
+      toast.error(err?.message || "Không thể xóa mã giảm giá");
     }
   };
 
   const filteredCoupons = [...coupons]
     .filter((coupon) => {
-      const now = new Date();
       const validFrom = coupon.validFrom ? new Date(coupon.validFrom) : null;
       const validUntil = coupon.validUntil ? new Date(coupon.validUntil) : null;
-      const isInValidPeriod =
-        (!validFrom || now >= validFrom) && (!validUntil || now <= validUntil);
-      const status = coupon.isActive && isInValidPeriod ? "active" : coupon.isActive ? "scheduled" : "inactive";
+      const status = getCouponState(coupon).filterKey;
       const keyword = searchTerm.toLowerCase();
       const searchMatch = !keyword || coupon.code?.toLowerCase().includes(keyword);
       const statusMatch = filters.status === "all" || filters.status === status;
-      
+
       const fromMatch =
         !filters.validFrom ||
         (validFrom && validFrom >= new Date(`${filters.validFrom}T00:00:00`));
@@ -157,7 +195,7 @@ export default function AdminCouponsPage() {
             <h1 className="text-xl font-bold text-slate-900">Mã giảm giá</h1>
           </div>
         </div>
-        
+
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-full sm:w-48">
             <Input
@@ -195,19 +233,20 @@ export default function AdminCouponsPage() {
                 <th className="p-4 text-xs font-semibold uppercase tracking-[0.2em]">Mã</th>
                 <th className="p-4 text-xs font-semibold uppercase tracking-[0.2em]">% Giảm</th>
                 <th className="p-4 text-xs font-semibold uppercase tracking-[0.2em]">Hiệu lực</th>
+                <th className="p-4 text-xs font-semibold uppercase tracking-[0.2em]">Lượt dùng</th>
                 <th className="p-4 text-xs font-semibold uppercase tracking-[0.2em]">Trạng thái</th>
                 <th className="p-4 text-xs font-semibold uppercase tracking-[0.2em]">Hành động</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/20">
-              {loading && <tr><td colSpan={5} className="p-6 text-center text-slate-500">Đang tải...</td></tr>}
-              {!loading && filteredCoupons.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-slate-500">Không có mã giảm giá phù hợp</td></tr>}
+              {loading && <tr><td colSpan={6} className="p-6 text-center text-slate-500">Đang tải...</td></tr>}
+              {!loading && filteredCoupons.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-500">Không có mã giảm giá phù hợp</td></tr>}
               {filteredCoupons.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((coupon) => {
-                const now = new Date();
-                const validFrom = coupon.validFrom ? new Date(coupon.validFrom) : null;
-                const validUntil = coupon.validUntil ? new Date(coupon.validUntil) : null;
-                const isInValidPeriod = (!validFrom || now >= validFrom) && (!validUntil || now <= validUntil);
-                const isActive = coupon.isActive && isInValidPeriod;
+                const couponState = getCouponState(coupon);
+                const limitLabel =
+                  coupon.usageLimit && Number(coupon.usageLimit) > 0
+                    ? coupon.usageLimit
+                    : "∞";
 
                 return (
                   <tr key={coupon.id} className="hover:bg-white/20">
@@ -217,9 +256,12 @@ export default function AdminCouponsPage() {
                       <div>{coupon.validFrom ? formatDate(coupon.validFrom) : "-"}</div>
                       <div>{coupon.validUntil ? formatDate(coupon.validUntil) : "-"}</div>
                     </td>
+                    <td className="p-4 text-sm font-medium tabular-nums text-slate-700">
+                      {Number(coupon.usedCount || 0)} / {limitLabel}
+                    </td>
                     <td className="p-4">
-                      <span className={isActive ? "glass-chip text-emerald-700" : "glass-chip text-slate-500"}>
-                        {isInValidPeriod ? "Hoạt động" : "Ngoài thời gian"}
+                      <span className={couponState.chipClass}>
+                        {couponState.label}
                       </span>
                     </td>
                     <td className="p-4">
@@ -238,7 +280,7 @@ export default function AdminCouponsPage() {
             </tbody>
           </table>
         </div>
-        
+
         {!loading && Math.ceil(filteredCoupons.length / itemsPerPage) > 1 && (
           <div className="p-4 border-t border-white/20">
             <Pagination

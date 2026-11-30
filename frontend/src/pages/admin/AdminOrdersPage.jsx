@@ -7,6 +7,7 @@ import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import Pagination from "../../components/ui/Pagination";
 import { exportToCsv } from "../../utils/exportCSV";
+import { escapeHtml } from "../../utils/sanitize";
 import { formatDate, formatCurrency } from "../../utils/formatDate";
 
 const statusConfig = {
@@ -437,9 +438,23 @@ const AdminOrdersPage = () => {
                   <Button
                     onClick={() => {
                       const win = window.open("", "_blank");
-                      const rows = (selectedOrder.items || []).map((item) => `<tr><td>${item.productName || ""}</td><td style="text-align:right">${item.quantity || 0}</td><td style="text-align:right">${Number(item.unitPrice || 0).toLocaleString("vi-VN")} đ</td><td style="text-align:right">${(Number(item.unitPrice || 0) * Number(item.quantity || 0)).toLocaleString("vi-VN")} đ</td></tr>`).join("");
-                      win.document.write(`<html><head><meta charset="UTF-8"><title>Phieu Xuat #${selectedOrder.id}</title><style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#f5f5f5;font-size:12px;text-transform:uppercase}.total{font-weight:bold;font-size:16px;margin-top:20px;text-align:right}.info p{margin:4px 0;font-size:14px}</style></head><body><h2>PHIEU XUAT KHO - DON HANG #${selectedOrder.id}</h2><div class="info"><p><b>Khach hang:</b> ${selectedOrder.customerName || ""}</p><p><b>SDT:</b> ${selectedOrder.phoneNumber || ""}</p><p><b>Dia chi:</b> ${selectedOrder.shipAddress || ""}</p><p><b>Ngay:</b> ${new Date().toLocaleDateString("vi-VN")}</p></div><table><thead><tr><th>San pham</th><th style="text-align:right">SL</th><th style="text-align:right">Gia ban</th><th style="text-align:right">Thanh tien</th></tr></thead><tbody>${rows}</tbody></table><p class="total">Tong: ${Number(selectedOrder.totalAmount || 0).toLocaleString("vi-VN")} đ</p><script>window.print()<\/script></body></html>`);
+                      if (!win) {
+                        toast.error("Trình duyệt chặn cửa sổ in phiếu xuất kho");
+                        return;
+                      }
+                      const safeOrderId = escapeHtml(selectedOrder.id);
+                      const rows = (selectedOrder.items || [])
+                        .map(
+                          (item) =>
+                            `<tr><td>${escapeHtml(item.productName || "")}</td><td style="text-align:right">${Number(item.quantity || 0)}</td><td style="text-align:right">${Number(item.unitPrice || 0).toLocaleString("vi-VN")} đ</td><td style="text-align:right">${(Number(item.unitPrice || 0) * Number(item.quantity || 0)).toLocaleString("vi-VN")} đ</td></tr>`,
+                        )
+                        .join("");
+                      win.document.write(
+                        `<html><head><meta charset="UTF-8"><title>Phieu Xuat #${safeOrderId}</title><style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#f5f5f5;font-size:12px;text-transform:uppercase}.total{font-weight:bold;font-size:16px;margin-top:20px;text-align:right}.info p{margin:4px 0;font-size:14px}</style></head><body><h2>PHIEU XUAT KHO - DON HANG #${safeOrderId}</h2><div class="info"><p><b>Khach hang:</b> ${escapeHtml(selectedOrder.customerName || "")}</p><p><b>SDT:</b> ${escapeHtml(selectedOrder.phoneNumber || "")}</p><p><b>Dia chi:</b> ${escapeHtml(selectedOrder.shipAddress || "")}</p><p><b>Ngay:</b> ${escapeHtml(new Date().toLocaleDateString("vi-VN"))}</p></div><table><thead><tr><th>San pham</th><th style="text-align:right">SL</th><th style="text-align:right">Gia ban</th><th style="text-align:right">Thanh tien</th></tr></thead><tbody>${rows}</tbody></table><p class="total">Tong: ${Number(selectedOrder.totalAmount || 0).toLocaleString("vi-VN")} đ</p></body></html>`,
+                      );
                       win.document.close();
+                      win.focus();
+                      win.print();
                     }}
                     variant="secondary"
                   >
