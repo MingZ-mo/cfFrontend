@@ -34,7 +34,11 @@ const ForgotPasswordPage = () => {
       setSubmittedMessage(msg);
       toast.success(msg);
     } catch (error) {
-      toast.error(error?.message || "Không thể gửi yêu cầu đặt lại mật khẩu");
+      toast.error(
+        error?.errors?.[0]?.msg ||
+          error?.message ||
+          "Không thể gửi yêu cầu đặt lại mật khẩu",
+      );
     } finally {
       setIsLoading(false);
     }
