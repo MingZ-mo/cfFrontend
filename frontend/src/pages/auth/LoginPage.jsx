@@ -6,8 +6,9 @@ import useToastStore from "../../stores/useToastStore";
 import Input from "../../components/ui/Input";
 import Button from "../../components/ui/Button";
 import { employeeAPI } from "../../services";
-import { getEnterpriseLandingPath } from "../../utils/employeeAccess";
+import { resolveAuthenticatedLandingPath } from "../../utils/employeeAccess";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useRedirectIfAuthenticated from "../../hooks/useRedirectIfAuthenticated";
 
 const LoginPage = () => {
   useDocumentTitle("Đăng nhập");
@@ -15,9 +16,16 @@ const LoginPage = () => {
   const location = useLocation();
   const { login, isLoading } = useAuthStore();
   const toast = useToastStore();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const from = location.state?.from?.pathname || null;
+  const isPasswordResetDone = Boolean(location.state?.passwordResetCompleted);
+  const prefillEmail = location.state?.prefillEmail || "";
+
+  useRedirectIfAuthenticated({ skip: isSubmitting, fromPath: from });
 
   const [formData, setFormData] = useState({
-    email: "",
+    email: prefillEmail,
     password: "",
   });
 
@@ -30,6 +38,7 @@ const LoginPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsSubmitting(true);
     try {
       const response = await login(formData);
       const payload = response?.data || response;
@@ -38,45 +47,15 @@ const LoginPage = () => {
       }
       toast.success("Đăng nhập thành công!");
 
-      // Lấy roleId từ response
       const user = payload?.user;
-      const roleId = user?.roleId || user?.role_id || user?.role;
-
-      // Kiểm tra nếu có trang redirect trước đó (từ ProtectedRoute)
-      const from = location.state?.from?.pathname || null;
-
-      // Logic redirect:
-      // 1. Nếu có trang trước đó (user cố vào trang cần login) -> redirect về đó
-      // 2. Redirect theo role-specific dashboard:
-      //    - Role 1 (Admin) -> /admin/dashboard
-      //    - Role 3 (Warehouse) -> /admin/warehouse-dashboard
-      //    - Role 4 (Sales) -> /admin/sales-dashboard
-      //    - Role 5 (HRM) -> /admin/hrm-dashboard
-      //    - Role 2 (Customer) -> / (homepage)
-      let employeeProfile = null;
-      if ([2, 4, 5].includes(Number(roleId))) {
-        try {
-          const profileRes = await employeeAPI.getMyProfile();
-          employeeProfile = profileRes?.data || profileRes || null;
-        } catch {
-          employeeProfile = null;
-        }
-      }
-
-      const landingPath = getEnterpriseLandingPath(roleId, employeeProfile);
-
-      if (
-        from &&
-        !(
-          from.startsWith("/admin") &&
-          landingPath === "/employee/dashboard"
-        )
-      ) {
-        navigate(from, { replace: true });
-      } else {
-        navigate(landingPath, { replace: true });
-      }
+      const targetPath = await resolveAuthenticatedLandingPath(
+        user,
+        employeeAPI.getMyProfile,
+        from,
+      );
+      navigate(targetPath, { replace: true });
     } catch (error) {
+      setIsSubmitting(false);
       toast.error(error.message || "Đăng nhập thất bại");
     }
   };
@@ -102,6 +81,12 @@ const LoginPage = () => {
             Chào mừng bạn quay lại với CoffeeBot
           </p>
         </div>
+
+        {isPasswordResetDone && (
+          <div className="mb-4 rounded-2xl border border-[#2F6B48]/25 bg-[#2F6B48]/[0.08] p-4 text-sm text-[#2F6B48]">
+            Mật khẩu đã được đặt lại thành công. Vui lòng đăng nhập với mật khẩu mới.
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input

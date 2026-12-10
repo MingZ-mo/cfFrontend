@@ -167,11 +167,10 @@ const OrderHistoryPage = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-w-[110px] flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-center text-xs font-semibold transition-all duration-300 sm:text-sm ${
-                  isActive
-                    ? "bg-[#8B4A24] text-[#FAF7F2] shadow-[0_6px_16px_rgba(139,74,36,0.22)]"
-                    : "text-[#5C4D43] hover:bg-white/70 hover:text-[#1C1410]"
-                }`}
+                className={`min-w-[110px] flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-center text-xs font-semibold transition-all duration-300 sm:text-sm ${isActive
+                  ? "bg-[#8B4A24] text-[#FAF7F2] shadow-[0_6px_16px_rgba(139,74,36,0.22)]"
+                  : "text-[#5C4D43] hover:bg-white/70 hover:text-[#1C1410]"
+                  }`}
               >
                 {tab.label}
               </button>
@@ -239,15 +238,15 @@ const OrderHistoryPage = () => {
                       {(logicalStatus === "COMPLETED" ||
                         logicalStatus === "SHIPPING" ||
                         logicalStatus === "PAID") && (
-                        <span className="hidden items-center gap-1 text-xs font-medium text-[#2F6B48] sm:inline-flex">
-                          <Truck className="h-3.5 w-3.5" />
-                          {logicalStatus === "COMPLETED"
-                            ? "Giao thành công"
-                            : logicalStatus === "PAID"
-                              ? "Đã thanh toán"
-                              : "Đang vận chuyển"}
-                        </span>
-                      )}
+                          <span className="hidden items-center gap-1 text-xs font-medium text-[#2F6B48] sm:inline-flex">
+                            <Truck className="h-3.5 w-3.5" />
+                            {logicalStatus === "COMPLETED"
+                              ? "Giao thành công"
+                              : logicalStatus === "PAID"
+                                ? "Đã thanh toán"
+                                : "Đang vận chuyển"}
+                          </span>
+                        )}
 
                       <span
                         className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${getStatusBadgeClasses(
@@ -333,20 +332,20 @@ const OrderHistoryPage = () => {
                             onClick={() => navigate(`/orders/${order.id}`)}
                             className="glass-button px-4 py-2 text-xs font-semibold text-[#FAF7F2] sm:text-sm"
                           >
-                            Thanh toán / Hủy
+                            Hủy
                           </button>
                         )}
                         {(logicalStatus === "COMPLETED" ||
                           logicalStatus === "CANCELLED" ||
                           logicalStatus === "PAID") && (
-                          <button
-                            type="button"
-                            onClick={() => navigate("/products")}
-                            className="glass-button px-4 py-2 text-xs font-semibold text-[#FAF7F2] sm:text-sm"
-                          >
-                            Mua lại
-                          </button>
-                        )}
+                            <button
+                              type="button"
+                              onClick={() => navigate("/products")}
+                              className="glass-button px-4 py-2 text-xs font-semibold text-[#FAF7F2] sm:text-sm"
+                            >
+                              Mua lại
+                            </button>
+                          )}
                         <button
                           type="button"
                           onClick={() => navigate(`/orders/${order.id}`)}

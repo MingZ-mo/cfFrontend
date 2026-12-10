@@ -1,9 +1,12 @@
 import axiosInstance from "./axiosConfig";
 import {
+  AUTH_SYNC_EVENTS,
+  broadcastAuthEvent,
   clearSession,
   getAccessToken,
   getRefreshToken,
   getStoredUser,
+  isTokenValid,
   scheduleTokenRefresh,
   setStoredUser,
 } from "../utils/authSession";
@@ -40,12 +43,15 @@ const authAPI = {
     const refreshToken = getRefreshToken();
     const storedUser = getStoredUser();
 
-    if (token && storedUser) {
+    if (token && storedUser && isTokenValid(token)) {
       scheduleTokenRefresh(refreshSession);
       return { user: storedUser, token };
     }
 
     if (!refreshToken) {
+      if (token || storedUser) {
+        clearSession({ broadcast: false });
+      }
       return null;
     }
 
@@ -118,17 +124,39 @@ const authAPI = {
   },
 
   forgotPassword: async (username) => {
-    return await axiosInstance.post("/auth/forgot-password", { username }, {
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    });
+    return await axiosInstance.post(
+      "/auth/forgot-password",
+      { username },
+      {
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        skipAuthRefresh: true,
+        skipAuthRedirect: true,
+      },
+    );
   },
 
-  resetPassword: async ({ token, newPassword, confirmPassword }) => {
-    return await axiosInstance.post("/auth/reset-password", {
-      token,
-      newPassword,
-      confirmPassword,
+  resetPassword: async ({
+    username,
+    otp,
+    token,
+    newPassword,
+    confirmPassword,
+  }) => {
+    const payload = otp
+      ? { username, otp, newPassword, confirmPassword }
+      : { token, newPassword, confirmPassword };
+
+    const response = await axiosInstance.post("/auth/reset-password", payload, {
+      skipAuthRefresh: true,
+      skipAuthRedirect: true,
     });
+
+    // Thu hồi phiên cũ ở local và thông báo đồng bộ phiên
+    clearSession({ broadcast: false });
+    broadcastAuthEvent(AUTH_SYNC_EVENTS.PASSWORD_RESET_COMPLETED, {
+      mirrorToStorage: true,
+    });
+    return response;
   },
 
   isAuthenticated: () => !!getAccessToken() || !!getRefreshToken(),

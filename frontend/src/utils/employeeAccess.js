@@ -85,3 +85,34 @@ export const getEnterpriseWorkspacePath = (roleId, employeeProfile) => {
 
   return getEnterpriseLandingPath(roleId, employeeProfile);
 };
+
+/**
+ * Xác định đường dẫn sau đăng nhập cho user hiện tại (tái sử dụng giữa Login và đồng bộ đa tab).
+ */
+export const resolveAuthenticatedLandingPath = async (
+  user,
+  fetchEmployeeProfile,
+  fromPath = null,
+) => {
+  const roleId = user?.roleId || user?.role_id || user?.role;
+  let employeeProfile = null;
+
+  if ([2, 4, 5].includes(Number(roleId)) && typeof fetchEmployeeProfile === "function") {
+    try {
+      const profileRes = await fetchEmployeeProfile();
+      employeeProfile = profileRes?.data || profileRes || null;
+    } catch {
+      employeeProfile = null;
+    }
+  }
+
+  const landingPath = getEnterpriseLandingPath(roleId, employeeProfile);
+  if (
+    fromPath &&
+    !(fromPath.startsWith("/admin") && landingPath === "/employee/dashboard")
+  ) {
+    return fromPath;
+  }
+
+  return landingPath;
+};

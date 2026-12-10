@@ -7,9 +7,11 @@ import Input from "../../components/ui/Input";
 import Button from "../../components/ui/Button";
 import provinceAPI from "../../services/provinceAPI";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useRedirectIfAuthenticated from "../../hooks/useRedirectIfAuthenticated";
 
 const RegisterPage = () => {
   useDocumentTitle("Đăng ký");
+  useRedirectIfAuthenticated();
   const navigate = useNavigate();
   const { register, isLoading: authLoading } = useAuthStore();
   const toast = useToastStore();

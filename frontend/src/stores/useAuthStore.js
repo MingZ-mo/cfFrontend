@@ -1,10 +1,18 @@
 import { create } from "zustand";
 import { authAPI } from "../services";
+import { refreshSession } from "../services/sessionManager";
 import {
+  AUTH_SYNC_EVENTS,
+  cancelScheduledRefresh,
   getAccessToken,
   getStoredUser,
+  isTokenValid,
+  scheduleTokenRefresh,
   setStoredUser,
+  subscribeAuthSync,
 } from "../utils/authSession";
+
+let unsubscribeAuthSync = null;
 
 const extractUserPayload = (payload) =>
   payload?.data?.user ||
@@ -20,13 +28,56 @@ const useAuthStore = create((set) => ({
   isAuthenticated: false,
   isLoading: false,
   isInitialized: false,
+  passwordResetCompletedAt: null,
   error: null,
 
   initialize: async () => {
+    if (!unsubscribeAuthSync) {
+      unsubscribeAuthSync = subscribeAuthSync((event) => {
+        if (event.type === AUTH_SYNC_EVENTS.SESSION_UPDATED) {
+          const nextToken = getAccessToken();
+          const nextUser = getStoredUser();
+          if (nextToken && nextUser && isTokenValid(nextToken)) {
+            scheduleTokenRefresh(refreshSession);
+            set({
+              token: nextToken,
+              user: nextUser,
+              isAuthenticated: true,
+              isInitialized: true,
+              error: null,
+            });
+          }
+          return;
+        }
+
+        if (event.type === AUTH_SYNC_EVENTS.LOGOUT) {
+          cancelScheduledRefresh();
+          set({
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            isInitialized: true,
+          });
+          return;
+        }
+
+        if (event.type === AUTH_SYNC_EVENTS.PASSWORD_RESET_COMPLETED) {
+          cancelScheduledRefresh();
+          set({
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            isInitialized: true,
+            passwordResetCompletedAt: event.timestamp || Date.now(),
+          });
+        }
+      });
+    }
+
     const token = getAccessToken();
     const user = getStoredUser();
 
-    if (token && user) {
+    if (token && user && isTokenValid(token)) {
       set({
         token,
         user,
@@ -76,6 +127,7 @@ const useAuthStore = create((set) => ({
         user,
         token,
         isAuthenticated: !!token && !!user,
+        isInitialized: true,
         isLoading: false,
       });
 

@@ -6,6 +6,7 @@ import useToastStore from "../../stores/useToastStore";
 import Input from "../../components/ui/Input";
 import Button from "../../components/ui/Button";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useRedirectIfAuthenticated from "../../hooks/useRedirectIfAuthenticated";
 
 const ResetPasswordPage = () => {
   useDocumentTitle("Đặt lại mật khẩu");
@@ -18,6 +19,8 @@ const ResetPasswordPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
 
+  useRedirectIfAuthenticated({ skip: !isCompleted });
+
   const hasValidTokenFormat = /^[a-fA-F0-9]{32,128}$/.test(token);
 
   const handleSubmit = async (e) => {
@@ -28,12 +31,15 @@ const ResetPasswordPage = () => {
       return;
     }
 
-    if (newPassword.length < 6 || newPassword.length > 50) {
+    const trimmedPassword = newPassword.trim();
+    const trimmedConfirm = confirmPassword.trim();
+
+    if (trimmedPassword.length < 6 || trimmedPassword.length > 50) {
       toast.error("Mật khẩu mới phải có từ 6 đến 50 ký tự");
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (trimmedPassword !== trimmedConfirm) {
       toast.error("Xác nhận mật khẩu không khớp");
       return;
     }
@@ -42,8 +48,8 @@ const ResetPasswordPage = () => {
     try {
       const response = await authAPI.resetPassword({
         token,
-        newPassword,
-        confirmPassword,
+        newPassword: trimmedPassword,
+        confirmPassword: trimmedConfirm,
       });
       toast.success(response?.message || "Đặt lại mật khẩu thành công");
       setIsCompleted(true);
@@ -90,7 +96,7 @@ const ResetPasswordPage = () => {
               to="/forgot-password"
               className="mt-4 inline-block text-sm font-semibold text-[#8B4A24] hover:underline"
             >
-              Yêu cầu liên kết mới
+              Quay lại trang Quên mật khẩu để nhận mã OTP
             </Link>
           </div>
         ) : isCompleted ? (
