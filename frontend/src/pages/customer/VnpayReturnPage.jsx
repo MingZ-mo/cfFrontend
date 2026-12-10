@@ -162,7 +162,7 @@ const VnpayReturnPage = () => {
             order: initialContext.orderData,
           });
 
-          if (resolvedState === "success") {
+          if (resolvedState === "success" || resolvedState === "failed") {
             fetchCart();
           }
 
@@ -528,10 +528,20 @@ const VnpayReturnPage = () => {
             </div>
 
             <div className="mt-5 flex flex-col gap-3">
+              {resultState === "failed" && (
+                <Link to="/cart">
+                  <Button
+                    variant="primary"
+                    className="w-full justify-center rounded-full"
+                  >
+                    Quay lại giỏ hàng
+                  </Button>
+                </Link>
+              )}
               {result.orderId && (
                 <Link to={`/orders/${result.orderId}`}>
                   <Button
-                    variant="primary"
+                    variant={resultState === "failed" ? "outline" : "primary"}
                     className="w-full justify-center rounded-full"
                   >
                     Xem chi tiết đơn hàng
